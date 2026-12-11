@@ -1,0 +1,44 @@
+import { format, formatDistanceToNow, parseISO } from "date-fns"
+import { ko } from "date-fns/locale"
+
+/**
+ * 날짜·숫자 표시 포맷 모음 (date-fns + Intl 사용, 직접 계산하지 않음)
+ */
+
+type DateInput = Date | string | number
+
+/**
+ * 문자열은 date-fns `parseISO`로 해석합니다.
+ * "2026-12-07"처럼 날짜만 있는 문자열을 로컬 자정으로 해석하므로
+ * 서버(UTC)와 브라우저(KST)의 표시 날짜가 달라지지 않습니다.
+ */
+function toDate(date: DateInput) {
+  return typeof date === "string" ? parseISO(date) : new Date(date)
+}
+
+/** 날짜 포맷 — 기본 예: "2026년 12월 7일" */
+export function formatDate(date: DateInput, pattern = "yyyy년 M월 d일") {
+  return format(toDate(date), pattern, { locale: ko })
+}
+
+/** 상대 시간 — 예: "3일 전" (현재 시각 기준이므로 클라이언트 컴포넌트에서 사용 권장) */
+export function formatRelative(date: DateInput) {
+  return formatDistanceToNow(toDate(date), { addSuffix: true, locale: ko })
+}
+
+const currencyFormatter = new Intl.NumberFormat("ko-KR", {
+  style: "currency",
+  currency: "KRW",
+})
+
+/** 통화 — 예: "₩1,234,000" */
+export function formatCurrency(value: number) {
+  return currencyFormatter.format(value)
+}
+
+const numberFormatter = new Intl.NumberFormat("ko-KR")
+
+/** 천 단위 구분 숫자 — 예: "12,345" */
+export function formatNumber(value: number) {
+  return numberFormatter.format(value)
+}
