@@ -31,6 +31,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 🔴 Critical 항목은 수정한 뒤 다시 검증합니다.
 - 사용자에게는 Critical·Warning 건수, 수정한 항목, 남겨 둔 항목과 그 이유를 보고합니다.
 
+### 스타터킷 정리 (프로젝트 시작 시)
+
+PRD(`docs/PRD.md`)가 정해지면 `starter-optimizer` 서브에이전트(`.claude/agents/dev/starter-optimizer.md`)로 스타터킷을 이 프로젝트의 기반으로 바꿉니다. PRD에 없는 예제·데모를 걷어내고, 필수 레이아웃과 사이트 이름·설명을 PRD에 맞게 고치고, PRD의 정리 표가 지시한 정적 화면(예: 안내 페이지, 오류 문구)까지 반영한 뒤 README·CLAUDE.md를 PRD 기반 문서로 정리합니다. shadcn `ui/`·설치된 패키지·다크모드 같은 기반은 남기고, 새 브랜치에서 검증까지 마친 뒤 보고서를 `docs/setup/`에 저장합니다(커밋은 하지 않음).
+
+- 지우지 않고 계획만 보려면 위임할 때 "진단만"이라고 적습니다.
+- 정리가 끝나면 위 코드 리뷰 절차대로 `code-reviewer`를 실행합니다.
+
 ## 버전 주의 (학습 데이터와 다름)
 
 - **Next.js 16.5 / React 19.3**: 코드 작성 전 `node_modules/next/dist/docs/`의 해당 가이드를 먼저 읽습니다.
