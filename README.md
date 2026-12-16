@@ -1,37 +1,104 @@
-# Next.js 모던 웹 스타터킷
+# 견적서 열람·PDF 다운로드
 
-어떤 웹 서비스든 **바로 기능 개발을 시작할 수 있도록** 레이아웃 · 다크모드 · 폼 검증 · 데이터 테이블 · SEO를 미리 갖춰 둔 스타터킷입니다.
+발행자가 Notion에 입력한 견적서를 클라이언트가 가입 없이 웹에서 확인하고 PDF로 내려받게 하는 MVP입니다.
+
+> 요구사항의 원본은 [`docs/PRD.md`](./docs/PRD.md)입니다. 이 문서는 요약이며, 내용이 다르면 PRD를 따릅니다.
+
+## 프로젝트 개요
+
+- **목적**: 발행자가 Notion에 입력한 견적서를 클라이언트가 가입 없이 웹에서 확인하고 PDF로 내려받게 합니다.
+- **사용자**: Notion으로 견적서를 작성하는 1인 발행자와, 링크로 견적서를 받는 외부 고객
+- **범위**: 웹은 읽기 전용이며 입력·수정·발행은 Notion에서 합니다. 회원가입·로그인 없이 공유 링크로 접근합니다. (제외: 웹에서 견적서 작성·수정, 로그인·관리자 화면, 수락·서명, 알림 발송 등 — PRD "MVP 이후")
+
+## 주요 화면
+
+| 화면 | 역할 | 상태 |
+|---|---|---|
+| 견적서 보기 | 공유 링크로 들어와 견적서를 확인하고 안 탭 전환·PDF 다운로드 | ⏳ 구현 전 |
+| 견적서 PDF | 현재 안 1개를 A4 PDF 파일로 내려줌 (화면 없는 파일 응답) | ⏳ 구현 전 |
+| 찾을 수 없음 페이지 | 없는 링크·사용할 수 없는 링크를 국문·영문으로 안내 | ✅ 문구 반영 (문의처 미정) |
+| 오류 페이지 | 견적서를 불러오지 못했을 때 국문·영문 안내와 [다시 시도] | ✅ 문구 반영 (문의처 미정) |
+| 안내 페이지 | 사이트 주소만 입력한 사람에게 "받으신 링크로 열람" 안내 | ✅ 정적 화면 (문의처 미정) |
+
+모든 화면은 이동 메뉴 없이 로고만 있는 헤더와 푸터를 씁니다. 주소(URL) 규칙과 접근 판정은 PRD를 따릅니다.
+
+## 핵심 기능
+
+| ID | 기능 | 설명 |
+|---|---|---|
+| F001 | 공유 링크 접근 판정 | 공유 토큰으로 견적서 1건만 열고, 통과하지 못하면 모두 "찾을 수 없음" |
+| F002 | Notion 견적서·안·품목 조회 | 요청마다 Notion에서 읽어 앱 타입으로 변환·검증 |
+| F003 | 견적서 웹 보기 | 상단 정보, 분류별 품목표, 합계·총계, 언어별 라벨, 모바일 대응 |
+| F004 | 여러 안 탭 전환 | 링크 하나에서 1안·2안 등을 탭으로 전환 (안이 1개면 탭 숨김) |
+| F005 | 금액 계산 | 웹·PDF가 같이 쓰는 순수 함수 하나로 계산 |
+| F006 | PDF 다운로드 | 현재 안 1개를 서버에서 A4 PDF로 생성 |
+| F007 | 유효기간 만료 표시 | 만료일이 지나면 내용은 그대로 두고 만료 표시 |
+| F008 | 검색엔진·캐시 노출 차단 | 모든 응답에 noindex, 공유 캐시 저장 금지 |
+| F009 | 오류·찾을 수 없음 안내 | 국문·영문을 함께 적어 안내 |
+| F010 | 서비스 안내 | 주소만 입력한 사람에게 "받으신 링크로 접속" 안내 |
+
+세부 규칙(접근 판정 순서, 금액 계산식, 언어별 라벨, Notion 데이터 모델, 수용 기준)은 PRD에 있습니다.
 
 ## 기술 스택
 
 | 분류 | 사용 기술 |
 |---|---|
-| 프레임워크 | Next.js 16 (App Router, Turbopack) · React 19 · TypeScript |
-| 스타일 · UI | Tailwind CSS 4 · shadcn/ui (`base-nova` 스타일, Base UI 기반) · lucide-react |
+| 프레임워크 | Next.js 16.5.0 (App Router, Turbopack, `reactCompiler`, `typedRoutes`) · React 19.3.1 · TypeScript 5 |
+| 스타일 · UI | Tailwind CSS 4.3.3 · shadcn/ui (`base-nova` 스타일, `@base-ui/react` 1.9) · lucide-react |
+| 검증 · 날짜 | zod 4 · date-fns 4 (`ko` 로케일) |
+| 테스트 | Vitest 5 (`node` 환경) |
+| 테마 | next-themes (라이트 테마 고정) |
+| 도입 예정 | `@notionhq/client` 5.35.0 (Notion 조회), `@react-pdf/renderer` 4.9.2 (PDF 생성) — 아직 설치하지 않음 |
 
-### 유틸리티 라이브러리 — "바퀴를 재발명하지 않는다"
-
-| 용도 | 라이브러리 |
-|---|---|
-| 다크모드 | [next-themes](https://github.com/pacocoursey/next-themes) |
-| 폼 상태 | [react-hook-form](https://react-hook-form.com) |
-| 입력 검증 | [zod](https://zod.dev) + @hookform/resolvers |
-| 토스트 알림 | [sonner](https://sonner.emilkowal.ski) (shadcn `sonner`) |
-| 데이터 테이블 | [@tanstack/react-table](https://tanstack.com/table) v9 |
-| 날짜 포맷 | [date-fns](https://date-fns.org) (`ko` 로케일) |
-| 반응형 감지 | [react-responsive](https://github.com/yocontra/react-responsive) |
-| 브라우저 저장 | [use-local-storage-state](https://github.com/astoilkov/use-local-storage-state) |
-| 범용 훅 | [usehooks-ts](https://usehooks-ts.com) |
+스타터킷에서 넘어온 유틸리티 라이브러리(react-hook-form, @tanstack/react-table, sonner, react-responsive, use-local-storage-state, usehooks-ts)도 설치되어 있습니다. 용도별 선택 기준은 아래 [훅 선택 기준표](#훅-선택-기준표)를 보세요.
 
 ## 시작하기
 
-Node.js `22.12` 이상(또는 `24` 이상)이 필요합니다.
+Node.js `22.12` 이상(또는 `24` 이상)이 필요합니다(`package.json`의 `engines`).
 
 ```bash
 npm install
 cp .env.example .env.local   # 환경 변수 파일 만들기
 npm run dev                  # http://localhost:3000
 ```
+
+### 환경 변수
+
+`.env.example`에 필요한 값과 설명이 있습니다. 배포 시에는 호스팅 서비스의 환경 변수 설정에 같은 값을 넣으세요.
+
+| 변수 | 설명 |
+|---|---|
+| `NEXT_PUBLIC_SITE_URL` | 배포 주소. 메타데이터(OG) · sitemap · robots의 기준이 됩니다. **비워 두면 `localhost:3000`으로 나가므로 배포 전 꼭 설정하세요.** |
+| `NOTION_API_KEY` | Notion 연결(Integration) 토큰. 비밀값이며 서버에서만 씁니다. |
+| `NOTION_QUOTES_DATA_SOURCE_ID` | 견적서 데이터 소스 ID |
+| `NOTION_QUOTE_PLANS_DATA_SOURCE_ID` | 안 데이터 소스 ID |
+| `NOTION_QUOTE_ITEMS_DATA_SOURCE_ID` | 품목 데이터 소스 ID |
+| `NOTION_API_BASE_URL` | (선택, 테스트 전용) 가짜 Notion 서버 주소. **운영 환경에는 설정하지 않습니다.** |
+| `SLACK_WEBHOOK_URL`, `SLACK_MENTION_USER_ID` | (선택) Claude Code Slack 알림용. 앱은 쓰지 않습니다. 아래 "Claude Code Slack 알림" 참고 |
+
+Notion 값에는 `NEXT_PUBLIC_`을 붙이지 않습니다. Notion 관련 변수는 PRD 구현 순서 4번(Notion 조회)부터 사용합니다.
+
+## 개발 상태
+
+- ✅ 스타터킷 정리: 예제 화면(마케팅·대시보드·가짜 로그인)과 예제 데이터 제거, 로고만 있는 헤더·푸터, 라이트 테마 고정, `loading.tsx` 제거
+- ✅ 정적 화면: 안내 페이지, 찾을 수 없음·오류 화면의 국문·영문 문구
+- ⏳ PRD 구현 순서 1~2: PDF 기술 검증, Notion 사전 검증
+- ⏳ 구현 순서 3~4: 계산 모듈(F005), Notion 조회·검증·접근 판정(F001, F002, F009)
+- ⏳ 구현 순서 5~6: 견적서 보기(F003, F004, F007), PDF 문서(F006)
+- ⏳ 구현 순서 7: 노출 차단 헤더·메타(F008), 실제 Notion 연결, 배포
+- ⏳ 사용자가 정할 값: 문의처, 실제 로고, 공급자 정보
+
+## 문서
+
+- [PRD](./docs/PRD.md) — 요구사항 원본
+- [개발 지침](./CLAUDE.md) — Claude Code와 개발자가 따르는 규칙
+- Notion 연동 분석: [데이터베이스 활용 분석](./docs/notion/2026-12-11-database-analysis.md) · [적용 초안](./docs/notion/2026-12-11-integration-draft.md) · [PRD 검토](./docs/notion/2026-12-11-prd-review.md)
+
+---
+
+# 개발 가이드
+
+## 명령어
 
 | 명령어 | 설명 |
 |---|---|
@@ -43,15 +110,7 @@ npm run dev                  # http://localhost:3000
 | `npm run test` / `npm run test:run` | 단위 테스트 (변경 감시 / 1회 실행) |
 | `npm run format` / `npm run format:check` | 코드 포맷 적용 / 검사 (Prettier + Tailwind 클래스 정렬) |
 
-### 환경 변수
-
-`.env.example`에 필요한 값과 설명이 있습니다. 배포 시에는 호스팅 서비스의 환경 변수 설정에 같은 값을 넣으세요.
-
-| 변수 | 설명 |
-|---|---|
-| `NEXT_PUBLIC_SITE_URL` | 배포 주소. 메타데이터(OG) · sitemap · robots의 기준이 됩니다. **비워 두면 `localhost:3000`으로 나가므로 배포 전 꼭 설정하세요.** |
-
-### Claude Code MCP 서버
+## Claude Code MCP 서버
 
 `.mcp.json`에 등록된 MCP 서버는 이 폴더에서 Claude Code를 처음 실행할 때 사용 승인을 묻습니다.
 
@@ -81,7 +140,7 @@ npm run dev                  # http://localhost:3000
 - 키가 틀리거나 비어 있어도 `/mcp`에는 연결됨으로 보이고, 문서를 조회할 때 `Invalid API key` 오류가 납니다.
 - 키를 `.mcp.json`에 직접 적으면 git에 올라가 다른 사람이 볼 수 있으니 직접 적지 마세요.
 
-### Claude Code Slack 알림 (선택)
+## Claude Code Slack 알림 (선택)
 
 Claude Code가 **권한을 요청하며 기다릴 때**와 **작업(응답)을 마쳤을 때** Slack으로 알림을 보냅니다. `.claude/settings.json`의 훅이 `.claude/hooks/slack-notify.mjs`를 실행하는 방식이며, 웹훅 URL을 설정하지 않으면 아무 동작도 하지 않습니다.
 
@@ -120,55 +179,35 @@ SLACK_MENTION_USER_ID=U0123ABCD
 - 끄려면 위 네 곳(OS 환경 변수, `.env.local`, `.env`, `~/.claude/.env`) **모두**에서 `SLACK_WEBHOOK_URL` 값을 지우세요. 빈 값은 "설정 안 함"으로 보고 다음 위치를 찾습니다.
 - 보안을 위해 `https://hooks.slack.com/`으로 시작하는 주소에만 보냅니다.
 
-### 기본 보안 설정
+## 기본 보안 설정
 
 `next.config.ts`에서 모든 응답에 기본 보안 헤더(`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`)를 붙이고 `X-Powered-By` 헤더를 숨깁니다. 다른 사이트에 iframe으로 넣어야 하거나 카메라·위치 기능이 필요하면 해당 값을 수정하세요.
-
-## 포함된 페이지
-
-| 경로 | 레이아웃 | 내용 |
-|---|---|---|
-| `/` | 마케팅 | 랜딩 (히어로 · 기능 · 기술 스택 · FAQ · CTA) |
-| `/components` | 마케팅 | UI 컴포넌트 쇼케이스 + 코드 복사 |
-| `/dashboard` | 대시보드 | 지표 카드 + 주문 데이터 테이블 (정렬 · 검색 · 페이지 나누기) |
-| `/settings` | 대시보드 | 설정 폼 (입력 · 선택 · 라디오 · 스위치 · 삭제 확인창) |
-| `/login`, `/signup` | 인증 | 로그인 · 회원가입 폼 (zod 검증) |
-| 그 외 | — | `loading` · `error` · `global-error` · `not-found`, `robots.txt`, `sitemap.xml` |
-
-> 로그인·회원가입은 화면과 검증까지만 구현되어 있습니다. 코드의 `TODO` 위치에 실제 인증 서비스(Auth.js, Supabase Auth, Clerk 등)를 연결하세요.
 
 ## 폴더 구조
 
 ```
 src/
 ├─ app/
-│  ├─ layout.tsx               # 루트: 폰트 · SEO 메타데이터 · Providers
-│  ├─ globals.css              # 테마 색상 변수 (:root = 라이트, .dark = 다크)
-│  ├─ loading.tsx / error.tsx / global-error.tsx / not-found.tsx
-│  ├─ robots.ts / sitemap.ts
-│  ├─ (marketing)/             # 헤더 + 푸터 레이아웃
-│  ├─ (dashboard)/             # 사이드바 + 상단 바 레이아웃
-│  └─ (auth)/                  # 화면 중앙 카드 레이아웃
+│  ├─ layout.tsx               # 루트: 폰트 · SEO 메타데이터 · Providers · 헤더/푸터
+│  ├─ page.tsx                 # 안내 페이지 (주소만 입력했을 때)
+│  ├─ globals.css              # 테마 색상 변수 (:root = 라이트, .dark = 다크. 지금은 라이트 고정)
+│  ├─ error.tsx / global-error.tsx / not-found.tsx   # 오류 · 찾을 수 없음 화면 (국문·영문)
+│  └─ robots.ts / sitemap.ts
 ├─ components/
 │  ├─ ui/                      # L1 shadcn 원본 컴포넌트
 │  ├─ common/                  # L2 공통 블록
-│  ├─ layout/                  # L3 레이아웃 뼈대
-│  ├─ sections/                # L4 페이지 섹션 (marketing/, dashboard/)
-│  ├─ forms/                   # L4 폼 (login, signup, settings)
+│  ├─ layout/                  # L3 레이아웃 뼈대 (site-header: 로고만, site-footer)
 │  └─ providers/               # 전역 프로바이더 (테마, 툴팁, 토스트)
 ├─ config/
-│  ├─ site.ts                  # 사이트 이름 · 설명 · URL · 상단/푸터 메뉴
-│  ├─ nav.ts                   # 사이드바 메뉴 · 브레드크럼 이름
+│  ├─ site.ts                  # 사이트 이름 · 설명 · URL
 │  └─ breakpoints.ts           # 반응형 기준값
 ├─ hooks/use-mobile.ts         # 모바일 여부 (react-responsive 기반)
 └─ lib/
    ├─ utils.ts                 # cn() 클래스 병합 · isActivePath() 메뉴 활성 판정
-   ├─ format.ts                # 날짜 · 통화 · 숫자 포맷 (format.test.ts = 테스트 예시)
-   ├─ validations/             # zod 스키마
-   └─ mock/                    # 예제 데이터 (실제 API로 교체)
+   └─ format.ts                # 날짜 · 통화 · 숫자 포맷 (format.test.ts = 테스트 예시)
 ```
 
-> `(marketing)`처럼 괄호로 감싼 폴더는 **라우트 그룹**입니다. 주소(URL)에는 나타나지 않고 레이아웃만 나눕니다.
+PRD 구현 때 공개 열람용 라우트 그룹, `lib/notion/`, `lib/validations/quote.ts`, 계산 모듈, PDF 문서 컴포넌트를 추가합니다(PRD "스타터킷 재사용·정리"의 신규 항목). 괄호로 감싼 폴더는 **라우트 그룹**으로, 주소(URL)에는 나타나지 않고 레이아웃만 나눕니다.
 
 ## 컴포넌트 계층 규칙
 
@@ -181,9 +220,9 @@ L5 Page (app/)  →  L4 Section (sections/, forms/)  →  L3 Layout / L2 Common 
 | 계층 | 폴더 | 규칙 |
 |---|---|---|
 | L1 UI | `components/ui/` | shadcn 원본. 직접 수정은 최소화하고 업무 로직을 넣지 않습니다. |
-| L2 Common | `components/common/` | 여러 곳에서 재사용하는 블록 (Logo, ThemeToggle, PageHeader, EmptyState, CopyButton …) |
-| L3 Layout | `components/layout/` | 헤더 · 푸터 · 사이드바 등 화면 뼈대 |
-| L4 Section | `components/sections/`, `components/forms/` | 페이지를 구성하는 큰 영역 |
+| L2 Common | `components/common/` | 여러 곳에서 재사용하는 블록 (Logo, PageHeader, EmptyState, CopyButton …) |
+| L3 Layout | `components/layout/` | 헤더 · 푸터 등 화면 뼈대 |
+| L4 Section | `components/sections/`, `components/forms/` | 페이지를 구성하는 큰 영역 (지금은 없음. 필요할 때 폴더를 만듦) |
 | L5 Page | `app/**/page.tsx` | 섹션을 조립만 합니다. 로직은 아래 계층으로 내립니다. |
 
 ## 훅 선택 기준표
@@ -220,27 +259,27 @@ const [pageSize, setPageSize] = useLocalStorageState("my-table:page-size", { def
 
 ### 새 페이지 추가
 
-원하는 레이아웃 그룹 아래에 폴더와 `page.tsx`를 만듭니다.
+`src/app/`(필요하면 라우트 그룹) 아래에 폴더와 `page.tsx`를 만듭니다. 헤더·푸터는 루트 `layout.tsx`가 씌우므로 페이지에서 다시 넣지 않습니다.
 
 ```tsx
-// src/app/(dashboard)/reports/page.tsx  →  주소: /reports
+// src/app/example/page.tsx  →  주소: /example
 import type { Metadata } from "next"
 import { PageHeader } from "@/components/common/page-header"
 
-export const metadata: Metadata = { title: "리포트" }  // 탭 제목: "리포트 | Starter Kit"
+export const metadata: Metadata = { title: "예시" }  // 탭 제목: "예시 | 견적서 열람·PDF 다운로드"
 
-export default function ReportsPage() {
-  return <PageHeader title="리포트" description="월간 리포트를 확인합니다." />
+export default function ExamplePage() {
+  return <PageHeader title="예시" description="페이지 설명" />
 }
 ```
 
-그다음 메뉴에 노출하려면 `src/config/nav.ts`(사이드바) 또는 `src/config/site.ts`(상단 메뉴)에 항목을 추가합니다. 공개 페이지라면 `src/app/sitemap.ts`에도 경로를 추가하세요.
+검색엔진 차단(noindex)은 루트 `layout.tsx`의 `metadata.robots`가 모든 화면에 적용하므로 페이지마다 넣지 않습니다(PRD F008). 같은 이유로 `src/app/sitemap.ts`는 비어 있으며, 공유 토큰이 들어가는 견적서 경로는 특히 넣지 않습니다(PRD 접근 규칙). 고객용 화면에는 이동 메뉴를 두지 않습니다.
 
-> **주소 오타는 타입 검사가 잡아 줍니다.** `typedRoutes`가 켜져 있어 `<Link href>`, `router.push()`, 메뉴 설정의 `href`에 없는 페이지 주소를 쓰면 `npm run typecheck`에서 오류가 납니다. 새 페이지를 만든 직후 타입 오류가 나면 `npm run dev`를 실행하거나 `npm run typecheck`를 다시 실행해 주소 목록을 갱신하세요.
+> **주소 오타는 타입 검사가 잡아 줍니다.** `typedRoutes`가 켜져 있어 `<Link href>`, `router.push()`에 없는 페이지 주소를 쓰면 `npm run typecheck`에서 오류가 납니다. 새 페이지를 만든 직후 타입 오류가 나면 `npm run dev`를 실행하거나 `npm run typecheck`를 다시 실행해 주소 목록을 갱신하세요.
 
 ### 테스트 추가
 
-테스트 대상 파일 옆에 `*.test.ts` 파일을 만듭니다. 예시: `src/lib/format.test.ts`, `src/lib/validations/auth.test.ts`
+테스트 대상 파일 옆에 `*.test.ts` 파일을 만듭니다. 예시: `src/lib/format.test.ts`, `src/lib/utils.test.ts`
 
 ```bash
 npm run test                            # 저장할 때마다 자동 실행
@@ -265,7 +304,7 @@ Base UI는 **링크(`<a>`)를 Button으로 감싸지 말고, 링크에 버튼 �
 import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
 
-<Link href="/dashboard" className={buttonVariants({ variant: "outline" })}>대시보드</Link>
+<Link href="/" className={buttonVariants({ variant: "outline" })}>안내</Link>
 ```
 
 ### 트리거에 버튼 연결하기 (`render` prop)
@@ -280,7 +319,7 @@ shadcn base 스타일은 예전의 `asChild` 대신 `render` prop을 사용합�
 
 1. `src/lib/validations/`에 zod 스키마를 정의합니다.
 2. `useForm({ resolver: zodResolver(schema) })`로 폼을 만듭니다.
-3. 각 입력을 `Controller` + `Field`로 감쌉니다. 예제: `src/components/forms/login-form.tsx`
+3. 각 입력을 `Controller` + `Field`로 감쌉니다. 예제: `git show b075f41:src/components/forms/login-form.tsx` (스타터킷 원본)
 
 ```tsx
 <Controller
@@ -307,11 +346,13 @@ toast.success("저장했습니다.")
 
 `src/app/globals.css`의 `:root`(라이트)와 `.dark`(다크) 변수를 수정합니다. 예: `--primary`.
 
+지금은 PRD에 따라 **라이트 테마로 고정**되어 있어 `:root` 값만 화면에 쓰입니다(`theme-provider.tsx`의 `forcedTheme="light"`, `providers.tsx`의 `Toaster theme="light"`, `layout.tsx`의 `themeColor`). 다크모드를 다시 켜려면 이 세 곳을 되돌립니다.
+
 ## 참고 사항
 
 - **Next.js 16 변경점:** `error.tsx`·`global-error.tsx`의 props는 `{ error, retry }`입니다. `LayoutProps<"/">`, `PageProps<"/x">`는 import 없이 쓰는 전역 타입입니다.
 - **오류 화면 2단계:** 일반 페이지 오류는 `error.tsx`, 루트 레이아웃까지 실패하면 `global-error.tsx`가 표시됩니다. `global-error`는 루트 레이아웃과 테마 프로바이더를 대신하므로 항상 라이트 테마로 표시됩니다.
 - **줄바꿈:** `.gitattributes`로 모든 텍스트 파일을 LF로 통일합니다. Windows에서도 `npm run format:check` 결과가 같습니다.
-- **TanStack Table v9:** 사용할 기능을 `tableFeatures({...})`로 명시적으로 등록합니다. 예제: `src/components/sections/dashboard/data-table-columns.tsx`
+- **TanStack Table v9:** 사용할 기능을 `tableFeatures({...})`로 명시적으로 등록합니다. 예제: `git show b075f41:src/components/sections/dashboard/data-table-columns.tsx` (스타터킷 원본)
 - **날짜와 hydration:** 날짜만 필요한 값은 `"2026-12-07"` 형태 문자열로 두고 `lib/format.ts`의 `formatDate`로 표시하세요. 서버와 브라우저의 시간대가 달라도 같은 날짜가 나옵니다.
-- **대시보드 레이아웃**은 사이드바 열림 상태를 쿠키에서 읽기 때문에 요청 시 렌더링(동적)됩니다.
+- **`loading.tsx`를 두지 않는 이유:** 로딩 화면이 먼저 전송되면 없는 링크도 404가 아닌 200으로 응답합니다(`node_modules/next/dist/docs/app/api-reference/file-conventions/loading.md`의 Status codes). 견적서 경로에는 로딩 화면을 적용하지 않습니다.

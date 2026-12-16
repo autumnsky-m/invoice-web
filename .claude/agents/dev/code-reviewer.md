@@ -61,7 +61,7 @@ npm run test:run
 - 컴포넌트 계층은 `L5 page → L4 sections/forms → L3 layout · L2 common → L1 ui` 방향으로만 import합니다. 역방향 import를 지적합니다.
 - `components/ui/`(shadcn 원본)에 업무 로직을 넣거나 불필요하게 수정하면 지적합니다.
 - `page.tsx`는 섹션 조립만 합니다. 로직이 들어 있으면 지적합니다.
-- 새 페이지를 추가했다면 다음을 확인합니다: `metadata.title`, 필요한 경우 `nav.ts`(`sidebarNav`·`routeLabels`)·`site.ts` 메뉴, 공개 페이지면 `sitemap.ts`.
+- 새 페이지를 추가했다면 다음을 확인합니다: `metadata.title`, 공개 페이지면 `sitemap.ts`.
 - 전역 프로바이더는 `providers.tsx`에만 추가합니다.
 - 설정값을 하드코딩하지 않고 `src/config/`의 값을 씁니다.
 

@@ -4,6 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
+## 프로젝트
+
+**견적서 열람·PDF 다운로드** — 발행자가 Notion에 입력한 견적서를 클라이언트가 가입 없이 웹에서 확인하고 PDF로 내려받게 하는 MVP.
+상세 요구사항은 `docs/PRD.md`에 있습니다. 기능을 구현하거나 요구사항 판단이 필요할 때 읽습니다.
+
 ## 명령어
 
 | 명령어 | 용도 |
@@ -26,7 +31,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### 코드 리뷰 (구현 완료 후 필수)
 
-코드 구현·수정을 마치고 위 검증 순서를 통과하면 `code-reviewer` 서브에이전트(`.claude/agents/code-reviewer.md`)를 실행해 변경분을 검토합니다. 문서·설정만 바뀐 경우는 생략합니다.
+코드 구현·수정을 마치고 위 검증 순서를 통과하면 `code-reviewer` 서브에이전트(`.claude/agents/dev/code-reviewer.md`)를 실행해 변경분을 검토합니다. 문서·설정만 바뀐 경우는 생략합니다.
 
 - 🔴 Critical 항목은 수정한 뒤 다시 검증합니다.
 - 사용자에게는 Critical·Warning 건수, 수정한 항목, 남겨 둔 항목과 그 이유를 보고합니다.
@@ -50,23 +55,24 @@ PRD(`docs/PRD.md`)가 정해지면 `starter-optimizer` 서브에이전트(`.clau
 - **shadcn/ui `base-nova` 스타일 (Radix가 아닌 Base UI 기반)**:
   - `asChild` 대신 `render` prop: `<DialogTrigger render={<Button variant="outline" />}>열기</DialogTrigger>`
   - 버튼 모양 링크는 Button으로 감싸지 말고 `<Link className={buttonVariants({ variant: "outline" })}>`로 스타일만 입힙니다.
-- **TanStack Table v9**: 사용할 기능을 `tableFeatures({...})`로 명시 등록하고, 이 객체는 컴포넌트 밖에 둬 참조를 고정합니다. 예제: `src/components/sections/dashboard/data-table-columns.tsx`
-- **zod 4** + `@hookform/resolvers`. 폼은 `Controller` + `Field`/`FieldLabel`/`FieldError` 조합으로 만듭니다. 예제: `src/components/forms/login-form.tsx`
+- **TanStack Table v9**: 사용할 기능을 `tableFeatures({...})`로 명시 등록하고, 이 객체는 컴포넌트 밖에 둬 참조를 고정합니다. 예제: `git show b075f41:src/components/sections/dashboard/data-table-columns.tsx` (스타터킷 원본)
+- **zod 4** + `@hookform/resolvers`. 폼은 `Controller` + `Field`/`FieldLabel`/`FieldError` 조합으로 만듭니다. 예제: `git show b075f41:src/components/forms/login-form.tsx` (스타터킷 원본)
 - `cn()`은 직접 구현이 아니라 `cn` 패키지를 재수출한 것입니다 (`src/lib/utils.ts`). 메뉴 활성 판정은 같은 파일의 `isActivePath(pathname, href)`를 씁니다(하위 경로 포함).
 
 ## 아키텍처
 
-### 라우트 그룹 = 레이아웃 3종
+### 라우트와 레이아웃
 
-`src/app/` 아래 괄호 폴더는 URL에 나타나지 않고 레이아웃만 나눕니다.
+지금은 라우트 그룹이 없습니다. 화면은 안내 페이지(`src/app/page.tsx`)와 루트 특수 화면(`not-found.tsx`·`error.tsx`·`global-error.tsx`)뿐이고, 견적서 보기·PDF 라우트는 PRD 구현 때 새로 만듭니다. `src/app/` 아래 괄호 폴더(라우트 그룹)는 URL에 나타나지 않고 레이아웃만 나눕니다.
 
-- `(marketing)` — 헤더 + 푸터 (`/`, `/components`)
-- `(dashboard)` — 사이드바 + 상단 바 (`/dashboard`, `/settings`). 레이아웃이 `cookies()`로 `sidebar_state` 쿠키를 읽으므로 **동적 렌더링**됩니다.
-- `(auth)` — 화면 중앙 카드 (`/login`, `/signup`)
+- 헤더(`layout/site-header.tsx`, 로고만)·푸터(`layout/site-footer.tsx`)는 **루트 `layout.tsx`**가 모든 화면에 씌웁니다. 고객용 화면 모양이 하나뿐이고, 라우트 그룹에 두면 루트 `not-found.tsx`가 헤더·푸터를 받지 못하기 때문입니다. 모양이 다른 화면이 생기면 그때 라우트 그룹으로 나눕니다.
+- 이동 메뉴·로그인·테마 전환은 두지 않습니다(PRD "메뉴 구조"). 로고도 `<Logo asLink={false} />`로 링크 없이 씁니다.
+- 찾을 수 없음·오류·안내 화면은 견적서 언어를 알 수 없으므로 국문·영문을 함께 적습니다. 문의처 값은 아직 없어 `TODO`로 자리만 표시했습니다.
+- `loading.tsx`는 두지 않습니다. 로딩 화면이 먼저 전송되면 없는 링크도 404가 아닌 200으로 응답합니다(`node_modules/next/dist/docs/app/api-reference/file-conventions/loading.md`의 Status codes).
 
-루트 `layout.tsx`가 SEO 메타데이터(`title.template = "%s | 사이트명"`)와 `Providers`(next-themes → Tooltip → sonner `Toaster`)를 감쌉니다. 새 전역 프로바이더는 `src/components/providers/providers.tsx`에 추가합니다. 루트 레이아웃이 실패하면 `global-error.tsx`가 자체 `<html>`로 대신 렌더링됩니다(프로바이더·테마 없음).
+루트 `layout.tsx`가 SEO 메타데이터(`title.template = "%s | 사이트명"`)와 `Providers`(next-themes → Tooltip → sonner `Toaster`)를 감쌉니다. 테마는 `theme-provider.tsx`의 `forcedTheme="light"`와 `Toaster`의 `theme="light"`로 **라이트 고정**입니다(`globals.css`의 `.dark` 변수와 next-themes는 남겨 둠). 새 전역 프로바이더는 `src/components/providers/providers.tsx`에 추가합니다. 루트 레이아웃이 실패하면 `global-error.tsx`가 자체 `<html>`로 대신 렌더링됩니다(프로바이더·헤더·푸터 없음).
 
-로고 모양은 `components/common/logo.tsx`의 `LogoMark` 한 곳에서 관리합니다(사이트 로고와 사이드바가 공용).
+로고 모양은 `components/common/logo.tsx`의 `LogoMark` 한 곳에서 관리합니다(지금은 lucide `FileText` 아이콘, 실제 로고가 정해지면 교체).
 
 ### 컴포넌트 계층 (위 계층만 아래 계층을 import)
 
@@ -79,17 +85,15 @@ L5 Page (app/**/page.tsx) → L4 sections/, forms/ → L3 layout/ · L2 common/ 
 
 ### 설정이 한 곳에 모여 있음
 
-- `src/config/site.ts` — 사이트 이름·설명·URL(`NEXT_PUBLIC_SITE_URL`)·상단/푸터 메뉴. 메타데이터·`sitemap.ts`·`robots.ts`가 참조합니다.
-- `src/config/nav.ts` — 사이드바 메뉴(`sidebarNav`)와 브레드크럼 이름(`routeLabels`).
+- `src/config/site.ts` — 사이트 이름·설명·URL(`NEXT_PUBLIC_SITE_URL`). 메타데이터·헤더·푸터·`sitemap.ts`·`robots.ts`가 참조합니다. 메뉴 설정은 없습니다.
 - `src/config/breakpoints.ts` — Tailwind 기본값과 동일한 반응형 기준값.
 
-**새 페이지 추가 시**: 레이아웃 그룹 아래 `page.tsx` 생성 → `metadata.title` 지정 → 메뉴 노출이 필요하면 `nav.ts`/`site.ts`에 항목 추가(대시보드면 `routeLabels`도) → 공개 페이지면 `sitemap.ts`에 경로 추가.
+**새 페이지 추가 시**: `src/app/`(필요하면 라우트 그룹) 아래 `page.tsx` 생성 → `metadata.title` 지정. noindex는 루트 `layout.tsx`의 `metadata.robots`가 모든 화면에 적용하므로(PRD F008) 페이지마다 넣지 않고, `sitemap.ts`에도 추가하지 않습니다(공유 토큰이 들어가는 견적서 경로는 특히 넣지 않음).
 
 ### 데이터·검증
 
-- `src/lib/validations/` — zod 스키마 (폼과 1:1).
-- `src/lib/mock/` — 예제 데이터. 실제 API로 교체 대상입니다.
-- 인증·저장·로그아웃 등은 화면과 검증까지만 구현되어 있고 `TODO` 주석 위치에 실제 서비스를 연결해야 합니다.
+- `src/lib/validations/` — zod 스키마를 둘 곳(지금은 없음. PRD의 `quote.ts`부터 만듦).
+- `TODO` 주석은 실제 값(문의처·로고)이나 서비스(오류 모니터링)를 연결할 위치입니다.
 - 날짜만 필요한 값은 `"2026-12-07"` 형태 문자열로 두고 `lib/format.ts`의 `formatDate`로 표시합니다 (서버/브라우저 시간대 차이로 인한 hydration 불일치 방지).
 
 ## 라이브러리 선택 규칙 (중복 구현 금지)
