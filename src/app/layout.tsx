@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 
+import { SiteFooter } from "@/components/layout/site-footer"
+import { SiteHeader } from "@/components/layout/site-header"
 import { Providers } from "@/components/providers/providers"
 import { siteConfig } from "@/config/site"
 
@@ -38,14 +40,14 @@ export const metadata: Metadata = {
     title: siteConfig.name,
     description: siteConfig.description,
   },
+  // 모든 화면을 검색엔진에서 제외합니다(PRD F008). 루트에 한 번 두면 안내·찾을 수 없음·오류 화면과
+  // 앞으로 만들 견적서 화면에 모두 적용됩니다. global-error.tsx는 루트를 대체하므로 따로 넣었습니다.
+  robots: { index: false, follow: false, noarchive: true },
 }
 
-/** 모바일 브라우저 상단 바 색상 (라이트/다크) */
+/** 모바일 브라우저 상단 바 색상 — 라이트 테마 고정이므로 한 값만 씁니다. */
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-  ],
+  themeColor: "#ffffff",
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -57,7 +59,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <Providers>{children}</Providers>
+        <Providers>
+          {/* 모든 화면이 같은 고객용 레이아웃이므로 루트에서 감쌉니다.
+              라우트 그룹에 두면 루트 not-found.tsx가 헤더·푸터를 받지 못합니다. */}
+          <SiteHeader />
+          <main className="flex flex-1 flex-col">{children}</main>
+          <SiteFooter />
+        </Providers>
       </body>
     </html>
   )

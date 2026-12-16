@@ -14,8 +14,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <TooltipProvider>
         {children}
-        {/* 전역 토스트 알림 — 어디서든 `toast()`로 호출 */}
-        <Toaster richColors closeButton position="bottom-right" />
+        {/* 전역 토스트 알림 — 어디서든 `toast()`로 호출.
+            ui/sonner.tsx는 저장된 테마를 따르므로 라이트 고정을 여기서 지정합니다. */}
+        <Toaster theme="light" richColors closeButton position="bottom-right" />
       </TooltipProvider>
     </ThemeProvider>
   )
