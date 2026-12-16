@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **견적서 열람·PDF 다운로드** — 발행자가 Notion에 입력한 견적서를 클라이언트가 가입 없이 웹에서 확인하고 PDF로 내려받게 하는 MVP.
 상세 요구사항은 `docs/PRD.md`에 있습니다. 기능을 구현하거나 요구사항 판단이 필요할 때 읽습니다.
+개발 순서와 진행 상태는 `docs/ROADMAP.md`의 Task로 관리합니다. 작업을 시작하거나 끝낼 때 해당 Task를 확인하고 상태를 갱신합니다.
 
 ## 명령어
 

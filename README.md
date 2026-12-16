@@ -88,9 +88,12 @@ Notion 값에는 `NEXT_PUBLIC_`을 붙이지 않습니다. Notion 관련 변수�
 - ⏳ 구현 순서 7: 노출 차단 헤더·메타(F008), 실제 Notion 연결, 배포
 - ⏳ 사용자가 정할 값: 문의처, 실제 로고, 공급자 정보
 
+작업 단위(Task)와 진행 상태, 결정이 필요한 항목은 [개발 로드맵](./docs/ROADMAP.md)에서 관리합니다.
+
 ## 문서
 
 - [PRD](./docs/PRD.md) — 요구사항 원본
+- [개발 로드맵](./docs/ROADMAP.md) — Phase·Task별 개발 순서, 진행 상태, 결정 필요 항목
 - [개발 지침](./CLAUDE.md) — Claude Code와 개발자가 따르는 규칙
 - Notion 연동 분석: [데이터베이스 활용 분석](./docs/notion/2026-12-11-database-analysis.md) · [적용 초안](./docs/notion/2026-12-11-integration-draft.md) · [PRD 검토](./docs/notion/2026-12-11-prd-review.md)
 
