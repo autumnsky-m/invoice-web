@@ -12,12 +12,16 @@ export function LogoMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground",
+        "relative flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs",
         className
       )}
     >
       {/* TODO: 발행자의 실제 로고 파일이 정해지면 이 아이콘을 교체 */}
-      <FileText className="size-4" />
+      <FileText aria-hidden className="size-4 -rotate-6" strokeWidth={1.8} />
+      <span
+        aria-hidden
+        className="absolute right-[14%] bottom-[14%] size-[19%] rounded-full bg-highlight ring-2 ring-primary"
+      />
     </span>
   )
 }

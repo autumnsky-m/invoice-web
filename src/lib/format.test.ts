@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   formatCurrency,
+  formatKoreaDateTime,
   formatDate,
   formatNumber,
+  formatPercent,
   formatRelative,
 } from "./format"
 
@@ -19,6 +21,12 @@ describe("formatDate", () => {
   it("Date 객체도 받는다", () => {
     expect(formatDate(new Date(2026, 0, 5))).toBe("2026년 1월 5일")
   })
+})
+
+it("이관 시각을 한국 시간으로 표시하고 날짜가 넘어가면 자정부터 표시한다", () => {
+  expect(formatKoreaDateTime("2026-12-31T15:00:00.000Z")).toBe(
+    "2027. 01. 01. 00:00"
+  )
 })
 
 describe("formatRelative", () => {
@@ -42,5 +50,10 @@ describe("숫자 포맷", () => {
 
   it("천 단위 구분 숫자를 만든다", () => {
     expect(formatNumber(12_345)).toBe("12,345")
+  })
+
+  it("비율을 0과 소수 자릿수까지 백분율로 표시한다", () => {
+    expect(formatPercent(0)).toBe("0%")
+    expect(formatPercent(0.1025)).toBe("10.25%")
   })
 })

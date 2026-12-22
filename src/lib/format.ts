@@ -21,6 +21,21 @@ export function formatDate(date: DateInput, pattern = "yyyy년 M월 d일") {
   return format(toDate(date), pattern, { locale: ko })
 }
 
+const koreaDateTime = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+
+/** 절대 시각을 서버와 브라우저에서 동일한 한국 시간으로 표시합니다. */
+export function formatKoreaDateTime(date: DateInput) {
+  return koreaDateTime.format(toDate(date))
+}
+
 /** 상대 시간 — 예: "3일 전" (현재 시각 기준이므로 클라이언트 컴포넌트에서 사용 권장) */
 export function formatRelative(date: DateInput) {
   return formatDistanceToNow(toDate(date), { addSuffix: true, locale: ko })
@@ -41,4 +56,15 @@ const numberFormatter = new Intl.NumberFormat("ko-KR")
 /** 천 단위 구분 숫자 — 예: "12,345" */
 export function formatNumber(value: number) {
   return numberFormatter.format(value)
+}
+
+// 초과 자릿수도 입력란에 남겨 두어 반올림 전에 입력 오류를 안내합니다.
+export const percentFormat: Intl.NumberFormatOptions = {
+  style: "percent",
+  maximumSignificantDigits: 21,
+}
+const percentFormatter = new Intl.NumberFormat("ko-KR", percentFormat)
+
+export function formatPercent(value: number) {
+  return percentFormatter.format(value)
 }

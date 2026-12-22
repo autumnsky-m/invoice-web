@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils"
 
 type PageHeaderProps = {
-  title: string
+  title: React.ReactNode
   description?: string
   /** 오른쪽에 배치할 버튼 등 */
   actions?: React.ReactNode
@@ -22,8 +22,8 @@ export function PageHeader({
         className
       )}
     >
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
+      <div className="min-w-0 space-y-1">
+        <h1 className="text-xl font-bold tracking-tight md:text-2xl">
           {title}
         </h1>
         {description && <p className="text-muted-foreground">{description}</p>}
