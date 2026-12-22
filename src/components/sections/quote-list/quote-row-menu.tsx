@@ -1,0 +1,120 @@
+import { Copy, Pencil } from "lucide-react"
+import { useId, useRef } from "react"
+import { useBoolean } from "usehooks-ts"
+
+import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { quoteDisplayName } from "@/lib/quote/projects"
+import type { QuoteListRow } from "@/lib/quote/types"
+
+import { ProjectItemMenu } from "./project-item-menu"
+
+type QuoteRowMenuProps = {
+  quote: QuoteListRow
+  onDuplicate: (quote: QuoteListRow) => void
+  onDelete: (quote: QuoteListRow) => void
+}
+
+export function QuoteRowMenu({
+  quote,
+  onDuplicate,
+  onDelete,
+}: QuoteRowMenuProps) {
+  const { aliases, setAlias } = useQuotePreviews()
+  const title = quoteDisplayName(quote)
+  const published = quote.status === "published"
+  const aliasId = useId()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const aliasRef = useRef<HTMLInputElement>(null)
+  const aliasEditor = useBoolean()
+
+  return (
+    <>
+      <ProjectItemMenu
+        name={title}
+        published={published}
+        triggerRef={triggerRef}
+        editing={aliasEditor.value}
+        onMove={() => onDelete(quote)}
+      >
+        <DropdownMenuItem
+          className="min-h-9 gap-2 px-2.5"
+          onClick={aliasEditor.setTrue}
+        >
+          <Pencil aria-hidden />
+          별칭 변경
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="min-h-9 gap-2 px-2.5"
+          onClick={() => onDuplicate(quote)}
+        >
+          <Copy aria-hidden />
+          복제
+        </DropdownMenuItem>
+      </ProjectItemMenu>
+
+      <Dialog open={aliasEditor.value} onOpenChange={aliasEditor.setValue}>
+        <DialogContent
+          showCloseButton={false}
+          initialFocus={aliasRef}
+          finalFocus={triggerRef}
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl shadow-lg"
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                <Pencil className="size-4.5" aria-hidden />
+              </span>
+              견적 별칭 변경
+            </DialogTitle>
+            <DialogDescription className="leading-6 break-keep">
+              별칭은 운영자에게만 보입니다. 비워 두고 저장하면 목록에 행사명이
+              표시됩니다.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="grid gap-5"
+            action={(data) => {
+              setAlias(quote.id, String(data.get("alias") ?? ""))
+              aliasEditor.setFalse()
+            }}
+          >
+            <div className="grid gap-2">
+              <Label htmlFor={aliasId}>견적 별칭</Label>
+              <Input
+                ref={aliasRef}
+                id={aliasId}
+                name="alias"
+                autoComplete="off"
+                defaultValue={aliases.get(quote.id) ?? quote.alias ?? ""}
+                placeholder="별칭 입력 (선택)"
+              />
+            </div>
+            <DialogFooter className="flex-row justify-end">
+              <DialogClose
+                render={<Button type="button" variant="outline" size="lg" />}
+              >
+                취소
+              </DialogClose>
+              <Button type="submit" size="lg">
+                저장
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
