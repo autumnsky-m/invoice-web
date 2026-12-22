@@ -1,6 +1,9 @@
 # .gitignore에 있는 파일(.next, node_modules 등)은 자동으로 제외됩니다.
 package-lock.json
 
+# Shrimp가 관리하는 작업과 이력
+/shrimp_data/
+
 # 개인 로컬 설정(전역 gitignore로 제외되지만 Prettier는 전역 gitignore를 읽지 않음)
 .claude/settings.local.json
 

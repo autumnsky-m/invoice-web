@@ -49,3 +49,6 @@ next-env.d.ts
 
 # 실제 고객 정보가 든 참고 자료 (엑셀 견적서 등)
 /docs/private/
+
+# Shrimp 작업 기록 (자체 git 저장소로 이력을 관리)
+/shrimp_data/
