@@ -1,25 +1,12 @@
 import type { Metadata, Viewport } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
 
-import { SiteFooter } from "@/components/layout/site-footer"
-import { SiteHeader } from "@/components/layout/site-header"
 import { Providers } from "@/components/providers/providers"
+import { notoSansKr } from "@/config/fonts"
 import { siteConfig } from "@/config/site"
 
 import "./globals.css"
 
-// globals.css의 @theme에서 `--font-sans`, `--font-geist-mono` 변수를 사용합니다.
-const geistSans = Geist({
-  variable: "--font-sans",
-  subsets: ["latin"],
-})
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-})
-
-/** 전역 SEO 메타데이터 — 각 페이지에서 title만 지정하면 "페이지명 | 사이트명"으로 표시됩니다. */
+/** 고객 견적서 제목과 링크 미리보기에는 고객명이나 행사명을 넣지 않습니다(PRD F014). */
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: {
@@ -40,8 +27,7 @@ export const metadata: Metadata = {
     title: siteConfig.name,
     description: siteConfig.description,
   },
-  // 모든 화면을 검색엔진에서 제외합니다(PRD F008). 루트에 한 번 두면 안내·찾을 수 없음·오류 화면과
-  // 앞으로 만들 견적서 화면에 모두 적용됩니다. global-error.tsx는 루트를 대체하므로 따로 넣었습니다.
+  // 모든 화면을 검색에서 제외합니다. 루트를 대체하는 global-error.tsx도 같은 지시를 사용합니다.
   robots: { index: false, follow: false, noarchive: true },
 }
 
@@ -56,16 +42,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="ko"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${notoSansKr.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <Providers>
-          {/* 모든 화면이 같은 고객용 레이아웃이므로 루트에서 감쌉니다.
-              라우트 그룹에 두면 루트 not-found.tsx가 헤더·푸터를 받지 못합니다. */}
-          <SiteHeader />
-          <main className="flex flex-1 flex-col">{children}</main>
-          <SiteFooter />
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   )

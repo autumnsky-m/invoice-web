@@ -1,15 +1,15 @@
 import { Container } from "@/components/common/container"
-import { Logo } from "@/components/common/logo"
+import { LogoMark } from "@/components/common/logo"
 import { siteConfig } from "@/config/site"
 
-/** 하단 푸터 — 이동 메뉴 없이 로고와 저작권 표시만 둡니다. */
+/** 공개 화면의 하단에는 이동 링크 없이 로고와 저작권 표시만 둡니다. */
 export function SiteFooter() {
   return (
     <footer className="border-t">
-      <Container className="flex flex-col gap-2 py-8">
-        <Logo asLink={false} />
-        <p className="text-sm text-muted-foreground">
-          © {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
+      <Container className="flex items-center gap-2.5 py-5 sm:py-6">
+        <LogoMark className="size-6" />
+        <p className="text-[13px] text-muted-foreground">
+          © {new Date().getFullYear()} {siteConfig.name}
         </p>
       </Container>
     </footer>
