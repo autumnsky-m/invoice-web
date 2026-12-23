@@ -16,6 +16,7 @@ import {
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useAliasSave } from "@/hooks/use-quote-alias"
 import { quoteDisplayName } from "@/lib/quote/projects"
 import type { QuoteListRow } from "@/lib/quote/types"
 
@@ -24,7 +25,7 @@ import { ProjectItemMenu } from "./project-item-menu"
 type QuoteRowMenuProps = {
   quote: QuoteListRow
   onDuplicate: (quote: QuoteListRow) => void
-  onDelete: (quote: QuoteListRow) => void
+  onDelete: (quote: QuoteListRow) => Promise<boolean>
 }
 
 export function QuoteRowMenu({
@@ -32,7 +33,8 @@ export function QuoteRowMenu({
   onDuplicate,
   onDelete,
 }: QuoteRowMenuProps) {
-  const { aliases, setAlias } = useQuotePreviews()
+  const { opening } = useQuotePreviews()
+  const { save, saving } = useAliasSave(quote.id)
   const title = quoteDisplayName(quote)
   const published = quote.status === "published"
   const aliasId = useId()
@@ -58,6 +60,7 @@ export function QuoteRowMenu({
         </DropdownMenuItem>
         <DropdownMenuItem
           className="min-h-9 gap-2 px-2.5"
+          disabled={opening}
           onClick={() => onDuplicate(quote)}
         >
           <Copy aria-hidden />
@@ -65,7 +68,12 @@ export function QuoteRowMenu({
         </DropdownMenuItem>
       </ProjectItemMenu>
 
-      <Dialog open={aliasEditor.value} onOpenChange={aliasEditor.setValue}>
+      <Dialog
+        open={aliasEditor.value}
+        onOpenChange={(open) => {
+          if (!saving) aliasEditor.setValue(open)
+        }}
+      >
         <DialogContent
           showCloseButton={false}
           initialFocus={aliasRef}
@@ -86,9 +94,11 @@ export function QuoteRowMenu({
           </DialogHeader>
           <form
             className="grid gap-5"
-            action={(data) => {
-              setAlias(quote.id, String(data.get("alias") ?? ""))
-              aliasEditor.setFalse()
+            aria-busy={saving}
+            onSubmit={async (event) => {
+              event.preventDefault()
+              if (aliasRef.current && (await save(aliasRef.current.value)))
+                aliasEditor.setFalse()
             }}
           >
             <div className="grid gap-2">
@@ -98,18 +108,26 @@ export function QuoteRowMenu({
                 id={aliasId}
                 name="alias"
                 autoComplete="off"
-                defaultValue={aliases.get(quote.id) ?? quote.alias ?? ""}
+                readOnly={saving}
+                defaultValue={quote.alias ?? ""}
                 placeholder="별칭 입력 (선택)"
               />
             </div>
             <DialogFooter className="flex-row justify-end">
               <DialogClose
-                render={<Button type="button" variant="outline" size="lg" />}
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    disabled={saving}
+                  />
+                }
               >
                 취소
               </DialogClose>
-              <Button type="submit" size="lg">
-                저장
+              <Button type="submit" size="lg" disabled={saving}>
+                {saving ? "저장 중" : "저장"}
               </Button>
             </DialogFooter>
           </form>

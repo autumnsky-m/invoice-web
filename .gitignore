@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# 로컬 시험용 견적 저장소와 분리된 자동 확인 폴더
+/.data*/
+
 # next.js
 /.next/
 /out/

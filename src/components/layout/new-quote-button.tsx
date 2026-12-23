@@ -3,7 +3,6 @@
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import { Button } from "@/components/ui/button"
 
-/** TODO: Task 011에서 견적을 생성한 뒤 반환된 주소로 이동합니다. */
 export function NewQuoteButton({
   onClick,
   ...props

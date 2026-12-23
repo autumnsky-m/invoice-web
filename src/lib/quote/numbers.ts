@@ -6,6 +6,7 @@ type NumericField =
   | "quantity"
   | "days"
   | "unitPrice"
+  | "manualAmount"
 
 // 수량과 일수는 0.01, 비율은 0.01% 단위입니다. 10.25%의 폼 값은 0.1025입니다.
 export const quantityScale = 100
@@ -18,7 +19,9 @@ export function numericError(
   const quantity = name === "quantity" || name === "days"
   const rate = name === "managementRate" || name === "profitRate"
   if (value === null) {
-    return quantity || name === "unitPrice" ? undefined : "값을 입력해 주세요."
+    return quantity || name === "unitPrice" || name === "manualAmount"
+      ? undefined
+      : "값을 입력해 주세요."
   }
   if (!Number.isFinite(value)) return "숫자를 입력해 주세요."
   if (value < 0) return "0 이상으로 입력해 주세요."

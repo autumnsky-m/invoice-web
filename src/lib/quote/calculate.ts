@@ -10,7 +10,9 @@ export type CalculationConditions = {
 }
 
 export type Calculation = PlanAmounts & {
+  automaticAmounts: Record<string, number | null>
   invalidCategories: Set<string>
+  overflow: { itemIds: Set<string> } | null
   error?: string
 }
 
@@ -36,33 +38,57 @@ export function calculatePlan(
   const { managementRate, profitRate, roundingUnit } = conditions
   const itemAmounts: PlanAmounts["itemAmounts"] = {}
   const categorySubtotals: PlanAmounts["categorySubtotals"] = []
+  const automaticAmounts: Calculation["automaticAmounts"] = {}
   const invalidCategories = new Set<string>()
+  const overflowItemIds = new Set<string>()
   let subtotal = BigInt(0)
   let error: string | undefined
 
   for (const { category, rows } of groupItems(items)) {
     let sum = BigInt(0)
-    for (const { id, excluded, quantity, days, unitPrice } of rows) {
+    for (const {
+      id,
+      excluded,
+      quantity,
+      days,
+      unitPrice,
+      manualAmount,
+    } of rows) {
       if (
         numericError("quantity", quantity) ||
         numericError("days", days) ||
-        numericError("unitPrice", unitPrice)
+        numericError("unitPrice", unitPrice) ||
+        numericError("manualAmount", manualAmount ?? null)
       ) {
         invalidCategories.add(category)
         error = "표시된 품목의 숫자를 확인해 주세요."
         itemAmounts[id] = null
       } else if (excluded) {
         itemAmounts[id] = 0
-      } else if (quantity === null || days === null) {
-        itemAmounts[id] = null
       } else {
+        const automatic =
+          quantity === null || days === null
+            ? null
+            : scaled(quantity, quantityScale) *
+              scaled(days, quantityScale) *
+              BigInt(unitPrice ?? 0)
+        if (manualAmount != null) {
+          // 직접 입력한 0원도 유지하고 비교용 자동 금액은 합산하지 않습니다.
+          const preview = automatic === null ? null : won(automatic, itemScale)
+          automaticAmounts[id] = Number.isSafeInteger(preview) ? preview : null
+        }
         const amount =
-          scaled(quantity, quantityScale) *
-          scaled(days, quantityScale) *
-          BigInt(unitPrice ?? 0)
+          manualAmount == null ? automatic : BigInt(manualAmount) * itemScale
+        if (amount === null) {
+          itemAmounts[id] = null
+          continue
+        }
         sum += amount
         itemAmounts[id] = won(amount, itemScale)
-        if (!Number.isSafeInteger(itemAmounts[id])) itemAmounts[id] = null
+        if (!Number.isSafeInteger(itemAmounts[id])) {
+          itemAmounts[id] = null
+          overflowItemIds.add(id)
+        }
       }
     }
     subtotal += sum
@@ -90,18 +116,18 @@ export function calculatePlan(
   const total = Number(
     ((base * rateUnit + profit) / (profitScale * unit)) * unit
   )
-  if (
-    !Number.isSafeInteger(total) ||
-    !Number.isSafeInteger(won(subtotal, itemScale))
-  ) {
-    error = "금액이 너무 큽니다. 수량과 단가를 확인해 주세요."
-  }
+  const displayedSubtotal = won(subtotal, itemScale)
+  const overflow =
+    !Number.isSafeInteger(total) || !Number.isSafeInteger(displayedSubtotal)
+  if (overflow) error = "금액이 너무 큽니다. 수량과 단가를 확인해 주세요."
   return {
     itemAmounts,
+    automaticAmounts,
     categorySubtotals,
     invalidCategories,
+    overflow: overflow ? { itemIds: overflowItemIds } : null,
     error,
-    subtotal: won(subtotal, itemScale),
+    subtotal: displayedSubtotal,
     managementFee: won(fee, feeScale),
     profit: won(profit, profitScale),
     total,

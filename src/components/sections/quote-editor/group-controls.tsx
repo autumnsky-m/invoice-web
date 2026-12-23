@@ -42,13 +42,14 @@ import { cn } from "@/lib/utils"
 export type GroupAction =
   | { type: "add" }
   | { type: "rename"; category: string }
-  | { type: "delete"; category: string; count: number }
+  | { type: "delete"; category: string; count: number; detailCount: number }
 
 type GroupHeadingProps = {
   category: string
   index: number
   last: boolean
   count: number
+  detailCount: number
   disabled: boolean
   collapsed: boolean
   subtotal: string
@@ -63,6 +64,7 @@ export function GroupHeading({
   index,
   last,
   count,
+  detailCount,
   disabled,
   collapsed,
   subtotal,
@@ -94,15 +96,16 @@ export function GroupHeading({
             </span>
             <span
               className={cn(
-                "shrink-0 text-xs font-normal text-muted-foreground",
+                "shrink-0 text-xs font-normal text-muted-foreground @max-sm:hidden",
                 collapsed && "@max-2xl:hidden"
               )}
             >
-              {count}개
+              항목 {count}개{detailCount > count && ` · 내역 ${detailCount}개`}
             </span>
           </Button>
           {!category && !disabled && !collapsed && (
             <Button
+              id="assign-category"
               type="button"
               variant="link"
               size="sm"
@@ -169,7 +172,12 @@ export function GroupHeading({
                     <DropdownMenuItem
                       variant="destructive"
                       onClick={() =>
-                        onAction({ type: "delete", category, count })
+                        onAction({
+                          type: "delete",
+                          category,
+                          count,
+                          detailCount,
+                        })
                       }
                     >
                       <Trash2 aria-hidden />
@@ -216,8 +224,9 @@ export function GroupDialog({
               ‘{action.category || "미분류"}’ 구분을 삭제할까요?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              이 구분에 속한 품목 {action.count}개가 함께 삭제됩니다. 삭제
-              후에는 되돌릴 수 없습니다.
+              이 구분에 속한 항목 {action.count}개와 내역 {action.detailCount}
+              개가 함께 삭제됩니다. 이 화면에서 최근 10단계까지 되돌릴 수
+              있습니다.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

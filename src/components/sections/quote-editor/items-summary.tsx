@@ -47,6 +47,8 @@ export function ItemsSummary({ amounts }: { amounts: Calculation }) {
   if (amounts.error)
     return (
       <p
+        id="plan-calculation-error"
+        tabIndex={-1}
         role="status"
         className="border-t bg-warning p-5 font-medium text-warning-foreground"
       >

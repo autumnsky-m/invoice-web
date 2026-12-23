@@ -1,3 +1,4 @@
+import Image from "next/image"
 import { Building2, CalendarDays } from "lucide-react"
 
 import { formatDate } from "@/lib/format"
@@ -27,7 +28,13 @@ function Detail({
   )
 }
 
-function SupplierInfo({ supplier }: { supplier: CustomerQuote["supplier"] }) {
+function SupplierInfo({
+  supplier,
+  seal,
+}: {
+  supplier: CustomerQuote["supplier"]
+  seal?: string | null
+}) {
   const fields = labels.supplier
   return (
     <div className="@container relative grid gap-2 text-sm leading-[1.55] sm:text-[15px] [&_dl]:empty:hidden [&_dt]:w-24">
@@ -51,13 +58,23 @@ function SupplierInfo({ supplier }: { supplier: CustomerQuote["supplier"] }) {
         <Detail label={fields.phone} value={supplier.phone} />
         <Detail label={fields.fax} value={supplier.fax} />
       </dl>
-      {/* 실제 도장 이미지가 준비되면 이 자리에 표시합니다. */}
-      <span
-        aria-hidden
-        className="absolute top-0 right-0 grid size-14 place-items-center rounded-full border border-dashed border-input/60 text-sm text-muted-foreground"
-      >
-        {labels.seal}
-      </span>
+      {seal ? (
+        <Image
+          src={seal}
+          unoptimized
+          width={56}
+          height={56}
+          className="absolute top-0 right-0 size-14 object-contain"
+          alt="회사 도장"
+        />
+      ) : (
+        <span
+          aria-hidden
+          className="absolute top-0 right-0 grid size-14 place-items-center rounded-full border border-dashed border-input/60 text-sm text-muted-foreground"
+        >
+          {labels.seal}
+        </span>
+      )}
     </div>
   )
 }
@@ -104,7 +121,7 @@ export function QuoteSummary({ quote }: { quote: CustomerQuote }) {
             />
           </dl>
         </div>
-        <SupplierInfo supplier={quote.supplier} />
+        <SupplierInfo supplier={quote.supplier} seal={quote.images?.seal} />
       </section>
     </div>
   )

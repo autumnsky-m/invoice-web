@@ -18,18 +18,21 @@ export function DraftRestoreNotice({
   onRestore,
   onDiscard,
   disabled,
+  serverChanged,
 }: {
   onRestore: () => void
   onDiscard: () => void
   disabled: boolean
+  serverChanged: boolean
 }) {
   const { isDirty } = useFormState()
+  const confirmRestore = isDirty || serverChanged
   const restoreButton = (
     <Button
       type="button"
       className="h-9 px-4"
       disabled={disabled}
-      onClick={isDirty ? undefined : onRestore}
+      onClick={confirmRestore ? undefined : onRestore}
     >
       불러오기
     </Button>
@@ -42,7 +45,19 @@ export function DraftRestoreNotice({
         className="flex items-center gap-2.5 font-medium break-keep"
       >
         <History className="size-5 shrink-0 text-primary" aria-hidden />
-        <span>이 견적서에 임시저장한 내용이 있습니다.</span>
+        <span>
+          이 브라우저에 자동 보관된 내용이 있습니다.
+          {serverChanged && (
+            <span className="block text-sm font-normal">
+              자동 보관 이후 저장된 견적이 변경되었습니다.
+            </span>
+          )}
+          {isDirty && (
+            <span className="block text-sm font-normal">
+              불러오거나 버리기 전까지 새 입력은 자동 보관되지 않습니다.
+            </span>
+          )}
+        </span>
       </p>
       <div className="ml-auto flex gap-2">
         <Button
@@ -54,7 +69,7 @@ export function DraftRestoreNotice({
         >
           버리기
         </Button>
-        {isDirty ? (
+        {confirmRestore ? (
           <AlertDialog>
             <AlertDialogTrigger disabled={disabled} render={restoreButton} />
             <AlertDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl shadow-lg">
@@ -66,7 +81,11 @@ export function DraftRestoreNotice({
                   현재 내용을 덮어쓸까요?
                 </AlertDialogTitle>
                 <AlertDialogDescription className="leading-6 break-keep">
-                  임시저장한 내용을 불러오면 지금 수정한 내용은 사라집니다.
+                  {serverChanged &&
+                    "자동 보관 이후 저장된 견적이 변경되었습니다. "}
+                  {isDirty
+                    ? "보관한 내용을 불러오면 지금 수정한 내용은 사라집니다."
+                    : "보관한 내용으로 화면을 바꿉니다. 상단 임시저장을 누르면 기존 견적에 덮어씁니다."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter className="flex-row flex-wrap justify-end">

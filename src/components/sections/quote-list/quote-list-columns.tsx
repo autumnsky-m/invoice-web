@@ -9,7 +9,6 @@ import { ArrowDown, CircleHelp, FileCheck2, FileText } from "lucide-react"
 import Link from "next/link"
 
 import { StatusBadge } from "@/components/common/status-badge"
-import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import {
   Tooltip,
   TooltipContent,
@@ -30,8 +29,6 @@ export const quoteTableFeatures = tableFeatures({
 const column = createColumnHelper<typeof quoteTableFeatures, QuoteListRow>()
 
 function QuoteTitle({ quote }: { quote: QuoteListRow }) {
-  const { changes } = useQuotePreviews()
-  const copied = changes.get(quote.id)?.copiedTitle === quote.title
   const published = quote.status === "published"
   const Icon = published ? FileCheck2 : FileText
   return (
@@ -64,7 +61,7 @@ function QuoteTitle({ quote }: { quote: QuoteListRow }) {
             {quote.title}
           </span>
         )}
-        {copied && !quote.documentNumber && (
+        {quote.isCopy && (
           <span className="text-xs text-muted-foreground">복제본</span>
         )}
         {quote.documentNumber && (

@@ -1,31 +1,33 @@
 import { z } from "zod"
 
-// 화면용 구조입니다. 저장·발행 필수 항목과 숫자 범위는 Task 010에서 검사합니다.
 export const quoteStatusSchema = z.enum(["draft", "published"])
+export const shareTokenSchema = z.string().regex(/^[0-9a-f]{48}$/)
 
 export const quoteItemSchema = z.object({
   id: z.string(),
   category: z.string(),
   name: z.string(),
+  continuesItem: z.boolean().optional(),
   description: z.string(),
   quantity: z.number().nullable(),
   days: z.number().nullable(),
   unitPrice: z.number().nullable(),
+  manualAmount: z.number().nullable().optional(),
   excluded: z.boolean(),
   note: z.string(),
-  position: z.number(),
+  position: z.int().nonnegative(),
 })
 
 export const quotePlanSchema = z.object({
   id: z.string(),
-  name: z.string(),
-  position: z.number(),
+  name: z.string().regex(/\S/),
+  position: z.int().nonnegative(),
   items: z.array(quoteItemSchema),
 })
 
-export const quoteSchema = z.object({
+const quoteFields = z.object({
   id: z.string(),
-  documentNumber: z.string().nullable(),
+  documentNumber: z.string().min(1).nullable(),
   title: z.string(),
   clientName: z.string(),
   eventPeriod: z.string(),
@@ -38,12 +40,31 @@ export const quoteSchema = z.object({
   roundingUnit: z.number(),
   notice: z.string(),
   status: quoteStatusSchema,
-  shareToken: z.string().nullable(),
+  shareToken: shareTokenSchema.nullable(),
   authorId: z.string(),
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
-  plans: z.array(quotePlanSchema),
+  plans: z.array(quotePlanSchema).min(1),
 })
+
+// 입력 중인 빈칸도 받아야 공용 검사에서 누락과 범위 오류를 한꺼번에 안내할 수 있습니다.
+export const quoteFormSchema = quoteFields
+  .pick({
+    title: true,
+    clientName: true,
+    eventPeriod: true,
+    venue: true,
+    paymentTerms: true,
+    notice: true,
+    plans: true,
+  })
+  .extend({
+    issueDate: z.string(),
+    validDays: z.number().nullable(),
+    managementRate: z.number().nullable(),
+    profitRate: z.number().nullable(),
+    roundingUnit: z.number().nullable(),
+  })
 
 // 빈칸은 그대로 저장하고 견적서에서 숨깁니다. 법인명은 발행 시에만 검사합니다.
 const supplierNumber = z
@@ -61,6 +82,31 @@ export const supplierSchema = z.object({
   fax: supplierNumber,
 })
 
+export const supplierImageIdsSchema = z.strictObject({
+  logo: z.uuid().nullable(),
+  seal: z.uuid().nullable(),
+})
+
+export const quoteSchema = z
+  .strictObject({
+    ...quoteFields.shape,
+    alias: z.string().nullable(),
+    copiedTitle: z.string().optional(),
+    trashBatchId: z.uuid().nullable(),
+    supplierSnapshot: supplierSchema.nullable(),
+    supplierImageIds: supplierImageIdsSchema.optional(),
+  })
+  .refine(
+    (quote) =>
+      quote.status !== "published" ||
+      (quote.documentNumber !== null &&
+        quote.shareToken !== null &&
+        quote.supplierSnapshot !== null &&
+        quote.trashBatchId === null),
+    "발행된 견적의 문서번호, 링크와 공급자 정보를 확인해 주세요."
+  )
+
+export type QuoteFormValues = z.infer<typeof quoteFormSchema>
 export type QuoteStatus = z.infer<typeof quoteStatusSchema>
 export type QuoteItem = z.infer<typeof quoteItemSchema>
 export type QuotePlan = z.infer<typeof quotePlanSchema>

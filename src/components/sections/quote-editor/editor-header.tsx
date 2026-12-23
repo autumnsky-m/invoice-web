@@ -4,9 +4,10 @@ import { useFormState } from "react-hook-form"
 import { toast } from "sonner"
 import { useCopyToClipboard } from "usehooks-ts"
 
+import { QuoteLogo } from "@/components/common/quote-logo"
 import { StatusBadge } from "@/components/common/status-badge"
+import { MobileMenuButton } from "@/components/layout/operator-page-header"
 import { Button } from "@/components/ui/button"
-import { SidebarTrigger } from "@/components/ui/sidebar"
 import type { QuoteStatus } from "@/lib/validations/quote"
 
 export type EditorStatus = {
@@ -15,18 +16,24 @@ export type EditorStatus = {
 }
 
 type EditorHeaderProps = EditorStatus & {
+  logo: string | null
   actionRef: React.Ref<HTMLButtonElement>
   pending: boolean
+  exporting: boolean
+  onExport: () => void
   onSave: () => void
   onPublish: () => void
   onUnpublish: () => void
 }
 
 export function EditorHeader({
+  logo,
   status,
   sharePath,
   pending,
   actionRef,
+  exporting,
+  onExport,
   onSave,
   onPublish,
   onUnpublish,
@@ -49,24 +56,30 @@ export function EditorHeader({
       type="button"
       variant="outline"
       size="lg"
-      disabled={pending}
-      onClick={() => toast.info("Excel 내보내기 기능은 아직 준비 중입니다.")}
+      disabled={pending || exporting}
+      aria-busy={exporting}
+      onClick={onExport}
     >
       <FileSpreadsheet aria-hidden />
-      Excel 내보내기
+      {exporting ? "Excel 생성 중…" : "Excel 내보내기"}
     </Button>
   )
 
   return (
     <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b bg-card px-4 py-3 md:min-h-18 md:px-7">
       <div className="flex min-w-0 items-center gap-3 md:gap-4">
-        <SidebarTrigger
-          aria-label="사이드바 열기 또는 닫기"
-          className="-ml-2 size-10 text-muted-foreground [&_svg]:size-5! [&_svg]:stroke-[1.7]"
-        />
-        <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
+        <MobileMenuButton />
+        {logo && (
+          <>
+            <QuoteLogo
+              src={logo}
+              className="h-8 max-w-16 sm:h-9 sm:max-w-[108px]"
+            />
+            <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
+          </>
+        )}
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <h1 className="text-xl font-bold tracking-tight md:text-2xl">
+          <h1 className="text-xl font-bold tracking-tight whitespace-nowrap md:text-2xl">
             견적 작성
           </h1>
           <StatusBadge status={status} />

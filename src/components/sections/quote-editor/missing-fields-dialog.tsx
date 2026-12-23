@@ -10,10 +10,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import type { QuoteFieldIssue } from "@/lib/quote/types"
 
 type MissingFieldsDialogProps = {
   open: boolean
-  fields: { path: string; label: string }[]
+  fields: QuoteFieldIssue[]
   onConfirm: () => void
 }
 
@@ -23,6 +24,7 @@ export function MissingFieldsDialog({
   onConfirm,
 }: MissingFieldsDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const hasInvalid = fields.some((field) => field.message)
   const needsCompanyName = fields.some(
     ({ path }) => path === "supplier.companyName"
   )
@@ -39,10 +41,12 @@ export function MissingFieldsDialog({
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
               <ListChecks className="size-5" aria-hidden />
             </span>
-            필수 항목을 확인해 주세요
+            {hasInvalid
+              ? "입력값을 확인해 주세요"
+              : "필수 항목을 확인해 주세요"}
           </AlertDialogTitle>
           <AlertDialogDescription className="leading-6 break-keep">
-            입력이 필요한 항목은 {fields.length}개입니다. 확인을 누르면 첫 번째
+            확인할 항목은 {fields.length}개입니다. 확인을 누르면 첫 번째
             항목으로 이동합니다.
             {needsCompanyName && (
               <span className="mt-1 block font-medium text-accent-foreground">
@@ -53,12 +57,20 @@ export function MissingFieldsDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul
-          aria-label="입력이 필요한 필수 항목"
+          aria-label={hasInvalid ? "확인할 항목" : "입력이 필요한 필수 항목"}
           tabIndex={0}
           className="max-h-80 min-w-0 list-disc space-y-1.5 overflow-y-auto overscroll-contain rounded-lg bg-muted/70 py-3 pr-3 pl-8 text-sm leading-5 wrap-anywhere marker:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          {fields.map(({ path, label }) => (
-            <li key={path}>{label}</li>
+          {fields.map(({ path, label, message }) => (
+            <li key={path}>
+              <span className="font-medium">{label}</span>
+              {hasInvalid && (
+                <span className="ml-1 break-keep text-muted-foreground">
+                  {" "}
+                  {message ?? "필수 입력"}
+                </span>
+              )}
+            </li>
           ))}
         </ul>
         <AlertDialogFooter>

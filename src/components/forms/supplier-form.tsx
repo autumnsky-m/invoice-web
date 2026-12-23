@@ -1,76 +1,47 @@
 "use client"
 
-import { zodResolver } from "@hookform/resolvers/zod"
+import { useState } from "react"
 import { Building2, LoaderCircle, Phone, Save } from "lucide-react"
-import { useEffect, useRef } from "react"
-import { useForm } from "react-hook-form"
-import { toast } from "sonner"
 
-import { useSupplier } from "@/components/providers/supplier-provider"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import type { SaveResult } from "@/lib/quote/types"
-import { supplierSchema, type Supplier } from "@/lib/validations/quote"
+import { supplierSaveNotice, useSupplierForm } from "@/hooks/use-supplier-form"
+import type { SupplierImages } from "@/lib/supplier-images"
+import { SupplierImageFields } from "./supplier-images"
+import type { Supplier } from "@/lib/validations/quote"
 
 import { companyFields, contactFields, SupplierFields } from "./supplier-fields"
 import { SupplierPreview } from "./supplier-preview"
 
 export function SupplierForm({
   supplier,
-  saveAction,
+  images,
+  suggestedSeal,
 }: {
   supplier: Supplier
-  saveAction: (supplier: Supplier) => Promise<SaveResult>
+  images: SupplierImages
+  suggestedSeal: string | null
 }) {
-  const { supplier: currentSupplier, setSupplier } = useSupplier(supplier)
-  const {
-    control,
-    handleSubmit,
-    reset,
-    formState: { isDirty, isSubmitting },
-  } = useForm<Supplier>({
-    defaultValues: currentSupplier,
-    resolver: zodResolver(supplierSchema),
-  })
-
-  const saveButton = useRef<HTMLButtonElement>(null)
-  const restoreFocus = useRef(false)
-
-  // 저장 중 비활성화로 초점이 사라진 경우에만 복원합니다.
-  useEffect(() => {
-    if (isSubmitting || !restoreFocus.current) return
-    restoreFocus.current = false
-    if (document.activeElement === document.body) {
-      saveButton.current?.focus({ preventScroll: true })
-    }
-  }, [isSubmitting])
-
-  async function save(values: Supplier) {
-    restoreFocus.current = true
-    try {
-      const result = await saveAction(values)
-      if (result.ok) {
-        setSupplier(values)
-        reset(values)
-        toast.success("공급자 정보를 저장했습니다.", {
-          description: "새로고침하면 예시 정보로 돌아갑니다.",
-        })
-        return
-      }
-    } catch {
-      // 연결에 실패해도 수정한 값을 보존합니다.
-    }
-    toast.error(
-      "저장하지 못했습니다. 입력한 내용을 확인하고 다시 시도해 주세요."
+  const [busy, setBusy] = useState(false)
+  const [edits, setEdits] = useState<Partial<SupplierImages>>({})
+  const current = { ...images, seal: suggestedSeal ?? images.seal, ...edits }
+  const changes: Partial<SupplierImages> = {}
+  if (current.logo !== images.logo) changes.logo = current.logo
+  if (suggestedSeal || current.seal !== images.seal) changes.seal = current.seal
+  const imageDirty = Object.keys(changes).length > 0
+  const { control, submit, isDirty, isSubmitting, reset, saveButton } =
+    useSupplierForm(
+      supplier,
+      () => setEdits({}),
+      imageDirty ? changes : undefined
     )
-  }
 
   return (
     <div className="@container flex-1 rounded-b-2xl bg-background/70 p-4 lg:px-6 lg:py-5">
       <div className="mx-auto grid max-w-6xl items-start gap-5 @min-[45rem]:grid-cols-[minmax(0,1.65fr)_minmax(19rem,1fr)] @min-[55rem]:gap-6 @min-[65rem]:gap-8">
         <Card className="@container gap-0 rounded-2xl py-0 shadow-xs">
           <form
-            onSubmit={(event) => handleSubmit(save)(event)}
+            onSubmit={busy ? (event) => event.preventDefault() : submit}
             aria-busy={isSubmitting}
             aria-label="공급자 정보 설정"
             aria-describedby="supplier-notice"
@@ -78,7 +49,7 @@ export function SupplierForm({
             noValidate
           >
             <fieldset
-              disabled={isSubmitting}
+              disabled={isSubmitting || busy}
               className="min-w-0 space-y-4 p-5 @md:px-6"
             >
               <div className="space-y-2">
@@ -92,7 +63,7 @@ export function SupplierForm({
                   id="supplier-notice"
                   className="text-sm leading-6 break-keep text-muted-foreground"
                 >
-                  저장하면 모든 견적에 적용됩니다.
+                  {supplierSaveNotice}
                 </p>
               </div>
               <SupplierFields control={control} names={companyFields} />
@@ -103,14 +74,29 @@ export function SupplierForm({
                 연락처
               </h2>
               <SupplierFields control={control} names={contactFields} />
+              <SupplierImageFields
+                images={current}
+                suggested={!!suggestedSeal && current.seal === suggestedSeal}
+                onBusy={setBusy}
+                onChange={(slot, value) =>
+                  setEdits((previous) => ({ ...previous, [slot]: value }))
+                }
+              />
             </fieldset>
             <div className="flex flex-wrap items-center justify-end gap-2 border-t bg-background/50 px-5 py-3 @md:px-6">
               <Button
                 type="button"
                 variant="outline"
                 size="lg"
-                disabled={!isDirty || isSubmitting}
-                onClick={() => reset(currentSupplier)}
+                disabled={
+                  (!isDirty && !Object.keys(edits).length) ||
+                  isSubmitting ||
+                  busy
+                }
+                onClick={() => {
+                  reset()
+                  setEdits({})
+                }}
               >
                 변경 취소
               </Button>
@@ -118,7 +104,7 @@ export function SupplierForm({
                 ref={saveButton}
                 type="submit"
                 size="lg"
-                disabled={isSubmitting}
+                disabled={isSubmitting || busy}
                 className="min-w-24 font-semibold"
                 aria-describedby="supplier-notice"
               >
@@ -132,7 +118,7 @@ export function SupplierForm({
             </div>
           </form>
         </Card>
-        <SupplierPreview control={control} />
+        <SupplierPreview control={control} images={current} />
       </div>
     </div>
   )

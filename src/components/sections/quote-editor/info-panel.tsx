@@ -12,12 +12,14 @@ import type { useBoolean } from "usehooks-ts"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { useQuoteAlias } from "@/hooks/use-quote-alias"
 import { formatDate, formatNumber, formatPercent } from "@/lib/format"
+import { overviewTextError } from "@/lib/quote/check"
 import { quoteLabels } from "@/lib/quote/labels"
 import { cn } from "@/lib/utils"
 import type { Supplier } from "@/lib/validations/quote"
 
-import { DocumentNumber } from "./document-number"
+import { SupplierIdentity } from "./document-number"
 import { OverviewFields, OverviewFooter, overviewLabels } from "./overview-card"
 import { QuoteAliasInput } from "./quote-alias-input"
 import type { QuoteFormValues } from "./quote-editor"
@@ -73,7 +75,7 @@ function SummaryHeader({
           ref={editRef}
           type="button"
           variant="outline"
-          className="text-accent-foreground hover:bg-accent hover:text-accent-foreground"
+          className="w-[4.25rem] shrink-0 text-accent-foreground hover:bg-accent hover:text-accent-foreground"
           aria-label={`${title} 수정`}
           onClick={onEdit}
         >
@@ -202,7 +204,12 @@ function OverviewSummary({ summaryOnly }: { summaryOnly: boolean }) {
       <SummaryRow paired>
         <InfoField
           label={editor.issueDate}
-          value={issueDate && formatDate(issueDate, "yyyy. MM. dd.")}
+          value={
+            issueDate &&
+            (overviewTextError("issueDate", issueDate)
+              ? "확인 필요"
+              : formatDate(issueDate, "yyyy. MM. dd."))
+          }
           placeholder="—"
         />
         <InfoField
@@ -287,7 +294,7 @@ function SupplierSummary({
     )
   }
 
-  const addressRow = (
+  const addressRow = supplier.address.trim() && (
     <SummaryRow>
       <InfoField label={labels.address} value={supplier.address} />
     </SummaryRow>
@@ -295,29 +302,32 @@ function SupplierSummary({
 
   return (
     <>
-      <SummaryRow>
-        <InfoField
-          label={labels.companyName}
-          value={supplier.companyName}
-          emphasis
-        />
-      </SummaryRow>
       {summaryOnly && addressRow}
-      <SummaryRow paired>
-        <InfoField
-          label={labels.representative}
-          value={supplier.representative}
-        />
-        <InfoField
-          label={labels.businessNumber}
-          value={supplier.businessNumber}
-        />
-      </SummaryRow>
+      {(supplier.representative.trim() || supplier.businessNumber.trim()) && (
+        <SummaryRow paired>
+          <InfoField
+            label={labels.representative}
+            value={supplier.representative}
+          />
+          <InfoField
+            label={labels.businessNumber}
+            value={supplier.businessNumber}
+          />
+        </SummaryRow>
+      )}
       {!summaryOnly && addressRow}
-      <SummaryRow paired>
-        <InfoField label={labels.businessType} value={supplier.businessType} />
-        <InfoField label={labels.businessItem} value={supplier.businessItem} />
-      </SummaryRow>
+      {(supplier.businessType.trim() || supplier.businessItem.trim()) && (
+        <SummaryRow paired>
+          <InfoField
+            label={labels.businessType}
+            value={supplier.businessType}
+          />
+          <InfoField
+            label={labels.businessItem}
+            value={supplier.businessItem}
+          />
+        </SummaryRow>
+      )}
       {(supplier.phone.trim() || supplier.fax.trim()) && (
         <Details label="공급자 정보">
           <InfoField label={labels.phone} value={supplier.phone} />
@@ -329,19 +339,27 @@ function SupplierSummary({
 }
 
 export function InfoPanel({
+  overviewKey,
   quoteId,
+  alias,
   supplier,
+  seal,
   documentNumber,
   disabled,
   overviewEdit,
   supplierEdit,
+  readSupplier,
 }: {
+  overviewKey: number
   quoteId: string
+  alias: string
   supplier: Supplier
+  seal: string | null
   documentNumber: string | null
   disabled: boolean
   overviewEdit: ReturnType<typeof useBoolean>
   supplierEdit: ReturnType<typeof useBoolean>
+  readSupplier: React.Ref<() => Supplier>
 }) {
   const editingOverview = !disabled && overviewEdit.value
   const editingSupplier = !disabled && supplierEdit.value
@@ -362,7 +380,8 @@ export function InfoPanel({
     "grid grid-cols-1 content-start gap-y-2 [--label-width:5.625rem] @min-[62rem]:[--label-width:6.25rem]"
   const editing =
     "grid grid-cols-1 content-start gap-y-3 px-4 [--label-width:5.125rem] @min-[56rem]:py-[18px] @min-[66rem]:px-[22px] @min-[66rem]:[--label-width:5.75rem]"
-  const aliasInput = <QuoteAliasInput quoteId={quoteId} />
+  const aliasField = useQuoteAlias(quoteId, alias)
+  const aliasInput = <QuoteAliasInput alias={aliasField} />
 
   return (
     <Card className="@container gap-0 rounded-2xl py-0 shadow-xs">
@@ -394,7 +413,9 @@ export function InfoPanel({
             </>
           )}
         </section>
-        {editingOverview && <OverviewFooter onClose={overview.close} />}
+        {editingOverview && (
+          <OverviewFooter key={overviewKey} onClose={overview.close} />
+        )}
         <section
           className={cn(
             section,
@@ -409,10 +430,13 @@ export function InfoPanel({
           )}
         >
           {editingSupplier ? (
-            <div className="grid gap-3">
-              <DocumentNumber documentNumber={documentNumber} />
-              <SupplierCard supplier={supplier} onClose={provider.close} />
-            </div>
+            <SupplierCard
+              readSupplier={readSupplier}
+              supplier={supplier}
+              seal={seal}
+              documentNumber={documentNumber}
+              onClose={provider.close}
+            />
           ) : (
             <>
               <SummaryHeader
@@ -421,7 +445,21 @@ export function InfoPanel({
                 editRef={provider.editRef}
                 onEdit={disabled ? undefined : supplierEdit.setTrue}
               />
-              <DocumentNumber documentNumber={documentNumber} summary />
+              <SupplierIdentity
+                documentNumber={documentNumber}
+                seal={seal}
+                summary
+              >
+                {supplier.companyName.trim() && (
+                  <SummaryRow>
+                    <InfoField
+                      label={quoteLabels.supplier.companyName}
+                      value={supplier.companyName}
+                      emphasis
+                    />
+                  </SummaryRow>
+                )}
+              </SupplierIdentity>
               <SupplierSummary supplier={supplier} summaryOnly={summaryOnly} />
             </>
           )}

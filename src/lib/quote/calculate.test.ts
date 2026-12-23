@@ -20,11 +20,75 @@ const item: QuoteItem = {
 const base = { managementRate: 0, profitRate: 0, roundingUnit: 1 }
 
 describe("견적 금액 계산", () => {
+  it("직접 입력한 값에만 관리비와 이윤을 더한 후 마지막에 절사한다", () => {
+    const result = calculatePlan(
+      [
+        { ...item, quantity: 2, manualAmount: 1501 },
+        { ...item, id: "b", continuesItem: true, days: 1.5 },
+        {
+          ...item,
+          id: "c",
+          quantity: null,
+          days: null,
+          unitPrice: null,
+          manualAmount: 300,
+        },
+        { ...item, id: "d", manualAmount: 0 },
+        { ...item, id: "e", manualAmount: 999, excluded: true },
+      ],
+      { managementRate: 0.05, profitRate: 0.1, roundingUnit: 100 }
+    )
+    expect(result).toMatchObject({
+      itemAmounts: { a: 1501, b: 1500, c: 300, d: 0, e: 0 },
+      automaticAmounts: { a: 2000, c: null, d: 1000 },
+      categorySubtotals: [{ category: "제작", amount: 3301 }],
+      subtotal: 3301,
+      managementFee: 165,
+      profit: 347,
+      total: 3800,
+    })
+  })
+  it("수량을 바꿔도 직접 입력한 금액을 보존하고 복원하면 현재 자동 계산을 사용한다", () => {
+    const row = { ...item, manualAmount: 2800, quantity: 2, days: 1.5 }
+    expect(calculatePlan([row], base).total).toBe(2800)
+    const changed = { ...row, quantity: 4 }
+    expect(calculatePlan([changed], base)).toMatchObject({
+      total: 2800,
+      automaticAmounts: { a: 6000 },
+    })
+    expect(
+      calculatePlan([{ ...changed, manualAmount: null }], base).total
+    ).toBe(6000)
+    expect(
+      calculatePlan([{ ...row, quantity: null, manualAmount: null }], base)
+        .itemAmounts.a
+    ).toBeNull()
+  })
+  it.each([-1, 0.01, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
+    "잘못된 직접 입력값 %s를 합산하지 않는다",
+    (manualAmount) => {
+      const result = calculatePlan([{ ...item, manualAmount }], base)
+      expect(result.error).toBeTruthy()
+      expect(result.itemAmounts.a).toBeNull()
+    }
+  )
   it("100 × 0.29 × 171을 1원 내리지 않고 보존한다", () => {
     const row = { ...item, quantity: 100, days: 0.29, unitPrice: 171 }
     expect(calculatePlan([row], base)).toMatchObject({
       itemAmounts: { a: 4_959 },
       total: 4_959,
+    })
+  })
+
+  it("관리비가 없으면 1원 단위 절사 전까지 수량과 일수의 소수 둘째 자리를 유지한다", () => {
+    const row = { ...item, quantity: 1.25, days: 1.25, unitPrice: 10 }
+    expect(calculatePlan([row], base)).toMatchObject({
+      itemAmounts: { a: 16 },
+      categorySubtotals: [{ category: "제작", amount: 16 }],
+      subtotal: 16,
+      managementFee: 0,
+      profit: 0,
+      total: 15,
     })
   })
 

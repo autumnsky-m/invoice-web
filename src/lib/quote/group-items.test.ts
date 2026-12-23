@@ -4,7 +4,12 @@ import { groupItems } from "./group-items"
 
 const first = { category: " 운영 ", name: "안내", description: "오전" }
 const second = { category: "제작", name: "안내", description: "현수막" }
-const third = { category: "운영", name: "안내", description: "오후" }
+const third = {
+  continuesItem: true,
+  category: "운영",
+  name: "안내",
+  description: "오후",
+}
 const fourth = { category: "운영", name: "정리", description: "마감" }
 
 describe("고객 견적서의 구분과 항목", () => {
@@ -24,7 +29,7 @@ describe("고객 견적서의 구분과 항목", () => {
     ])
     expect(rows).toEqual([first, second, third])
   })
-  it("한 구분 안에서 같은 항목이 연속할 때만 묶는다", () => {
+  it("한 구분 안에서 직접 연결한 내역만 묶는다", () => {
     expect(groupItems([first, third, fourth, first])[0].items).toEqual([
       { name: "안내", rows: [first, third] },
       { name: "정리", rows: [fourth] },
@@ -32,7 +37,8 @@ describe("고객 견적서의 구분과 항목", () => {
     ])
   })
   it("구분과 달리 항목에 입력한 공백은 보존한다", () => {
-    const spaced = { ...third, name: "안내 " }
+    expect(groupItems([first, first])[0].items).toHaveLength(2)
+    const spaced = { ...third, continuesItem: false, name: "안내 " }
     expect(
       groupItems([first, spaced])[0].items.map((item) => item.name)
     ).toEqual(["안내", "안내 "])

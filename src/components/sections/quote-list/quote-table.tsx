@@ -1,6 +1,7 @@
 import { FlexRender, useTable } from "@tanstack/react-table"
 import { useEffect, useRef, type RefObject } from "react"
 
+import { moveProjectItem } from "@/components/sections/trash/trash-operations"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import {
   Table,
@@ -27,7 +28,7 @@ export function QuoteTable({
   data: QuoteListRow[]
   searchRef: RefObject<HTMLInputElement | null>
 }) {
-  const { changes, remove, openDraft, opening } = useQuotePreviews()
+  const { openDraft, opening } = useQuotePreviews()
   const listRef = useRef<HTMLDivElement>(null)
   const table = useTable({
     features: quoteTableFeatures,
@@ -38,12 +39,14 @@ export function QuoteTable({
   })
   const rows = table.getRowModel().rows
   const deletedIndex = useRef<number | null>(null)
-  function deleteQuote(row: QuoteListRow) {
-    if (row.status === "published") return
+  async function deleteQuote(row: QuoteListRow) {
+    if (row.status === "published") return false
     deletedIndex.current = rows.findIndex((item) => item.id === row.id)
-    if (rows.length === 1)
+    const done = await moveProjectItem(row)
+    if (!done) deletedIndex.current = null
+    else if (rows.length === 1)
       requestAnimationFrame(() => searchRef.current?.focus())
-    remove(row)
+    return done
   }
 
   // 삭제한 행과 확인 창이 사라진 뒤, 바뀐 목록에서 키보드 탐색을 이어 갑니다.
@@ -62,7 +65,7 @@ export function QuoteTable({
       next?.focus()
     })
     return () => cancelAnimationFrame(frame)
-  }, [changes, searchRef])
+  }, [data, searchRef])
 
   return (
     <div

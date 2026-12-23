@@ -1,3 +1,5 @@
+import Image from "next/image"
+import type { SupplierImages } from "@/lib/supplier-images"
 import { Eye } from "lucide-react"
 import { useWatch, type Control } from "react-hook-form"
 
@@ -6,14 +8,20 @@ import type { Supplier } from "@/lib/validations/quote"
 
 import { supplierFields } from "./supplier-fields"
 
-export function SupplierPreview({ control }: { control: Control<Supplier> }) {
+export function SupplierPreview({
+  control,
+  images,
+}: {
+  control: Control<Supplier>
+  images: SupplierImages
+}) {
   const values = useWatch({ control })
   const filled = supplierFields.filter((name) => values[name]?.trim())
 
   return (
     <aside
       aria-labelledby="preview-label"
-      className="@container min-w-0 space-y-4"
+      className="@container min-w-0 space-y-4 @min-[45rem]:sticky @min-[45rem]:top-6"
     >
       <h2
         id="preview-label"
@@ -28,41 +36,68 @@ export function SupplierPreview({ control }: { control: Control<Supplier> }) {
             <span className="text-xl font-bold tracking-[0.18em]">
               {quoteLabels.heading}
             </span>
-            <div aria-hidden className="grid justify-items-end gap-1.5">
-              <span className="h-1 w-12 rounded-full bg-border" />
-              <span className="h-1 w-20 rounded-full bg-border" />
-            </div>
+            {images.logo ? (
+              <Image
+                src={images.logo}
+                unoptimized
+                width={110}
+                height={36}
+                className="h-9 max-w-[48%] object-contain object-right"
+                alt="회사 로고"
+              />
+            ) : (
+              <div aria-hidden className="grid justify-items-end gap-1.5">
+                <span className="h-1 w-12 rounded-full bg-border" />
+                <span className="h-1 w-20 rounded-full bg-border" />
+              </div>
+            )}
           </div>
           <h3 className="mb-3 text-sm font-bold text-accent-foreground">
             {quoteLabels.supplierHeading}
           </h3>
-          {filled.length ? (
-            <dl className="space-y-2.5 text-[13px] leading-5">
-              {filled.map((name) => (
-                <div
-                  key={name}
-                  className="grid grid-cols-[5.875rem_minmax(0,1fr)] gap-2"
-                >
-                  <dt className="break-keep text-muted-foreground">
-                    {quoteLabels.supplier[name]}
-                  </dt>
-                  <dd
-                    className={
-                      name === "companyName"
-                        ? "font-bold wrap-anywhere"
-                        : "font-medium wrap-anywhere tabular-nums"
-                    }
+          <div className={images.seal ? "relative min-h-14" : undefined}>
+            {images.seal && (
+              <Image
+                unoptimized
+                src={images.seal}
+                alt="회사 도장"
+                width={54}
+                height={54}
+                className="absolute top-0 right-0 size-[54px] object-contain"
+              />
+            )}
+            {filled.length ? (
+              <dl className="space-y-2.5 text-[13px] leading-5">
+                {filled.map((name, index) => (
+                  <div
+                    key={name}
+                    className={`grid grid-cols-[5.875rem_minmax(0,1fr)] gap-2 ${images.seal && index < 2 ? "pr-16" : ""}`}
                   >
-                    {values[name]}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="py-8 text-center text-sm leading-6 break-keep text-muted-foreground">
-              정보를 입력하면 여기에 표시됩니다.
-            </p>
-          )}
+                    <dt className="break-keep text-muted-foreground">
+                      {quoteLabels.supplier[name]}
+                    </dt>
+                    <dd
+                      className={
+                        name === "companyName"
+                          ? "font-bold wrap-anywhere"
+                          : "font-medium wrap-anywhere tabular-nums"
+                      }
+                    >
+                      {values[name]}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p
+                className={`py-8 text-center text-sm leading-6 break-keep text-muted-foreground ${images.seal ? "pr-16" : ""}`}
+              >
+                {images.seal
+                  ? "공급자 정보를 입력해 주세요."
+                  : "정보를 입력하면 여기에 표시됩니다."}
+              </p>
+            )}
+          </div>
           <div aria-hidden className="mt-5 space-y-2.5 border-t pt-4">
             <div className="h-1.5 w-3/4 rounded-full bg-muted" />
             <div className="h-1.5 w-2/5 rounded-full bg-muted" />

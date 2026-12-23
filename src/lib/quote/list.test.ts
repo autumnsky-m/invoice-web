@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { createPreviewId, resolvePreviewId, toQuoteListRow } from "./list"
+import { toQuoteListRow } from "./list"
 
 const item = {
   id: "item",
@@ -62,33 +62,5 @@ describe("견적 목록", () => {
       plans: [{ ...quote.plans[0], items: [] }, quote.plans[1]],
     })
     expect(row).toMatchObject({ title: "", documentNumber: null, total: 0 })
-  })
-})
-
-describe("견적 미리보기 주소", () => {
-  it.each(["new", "save-failed", "published"])(
-    "%s에서 다시 복제해도 최초 예시 ID에 새 순번과 UUID만 붙인다",
-    (source) => {
-      const first = createPreviewId(source, 1)
-      const second = createPreviewId(first, 2)
-      expect(resolvePreviewId(first)).toBe(source)
-      expect(resolvePreviewId(second)).toBe(source)
-      expect(second.startsWith(`${source}~2-`)).toBe(true)
-      expect(second.slice(-36)).not.toBe(first.slice(-36))
-    }
-  )
-
-  it("원본 ID와 순번 또는 UUID가 잘못된 주소는 미리보기로 취급하지 않는다", () => {
-    const uuid = crypto.randomUUID()
-    for (const id of [
-      "draft",
-      `draft~0-${uuid}`,
-      `draft~01-${uuid}`,
-      `draft~1-${uuid}~2-${uuid}`,
-      `~1-${uuid}`,
-      "new~1-invalid",
-    ]) {
-      expect(resolvePreviewId(id)).toBeNull()
-    }
   })
 })

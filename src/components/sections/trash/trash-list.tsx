@@ -14,8 +14,6 @@ import { useEffect, useId, useRef, useState } from "react"
 
 import { EmptyState } from "@/components/common/empty-state"
 import { OperatorPageHeader } from "@/components/layout/operator-page-header"
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
-import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import {
   Table,
   TableHeader,
@@ -30,20 +28,13 @@ import {
   formatKoreaDateTime,
   formatNumber,
 } from "@/lib/format"
-import { withdrawnName } from "@/lib/members"
-import {
-  groupProjects,
-  normalizeProjectName,
-  quoteDisplayName,
-} from "@/lib/quote/projects"
+import { normalizeProjectName, quoteDisplayName } from "@/lib/quote/projects"
 import {
   DAY_MS,
   expiresAt,
-  projectRows,
   RETENTION_DAYS,
   type TrashBatch,
 } from "@/lib/quote/trash"
-import type { QuoteListRow } from "@/lib/quote/types"
 import { cn } from "@/lib/utils"
 
 import { TrashActions } from "./trash-actions"
@@ -54,11 +45,13 @@ function Remaining({ batch, now }: { batch: TrashBatch; now: number }) {
   const days = Math.ceil(left / DAY_MS)
   const hours = Math.ceil(left / 3_600_000)
   const label =
-    left <= DAY_MS
-      ? hours <= 1
-        ? "1시간 이내"
-        : hours + "시간 남음"
-      : days + "일 남음"
+    left === 0
+      ? "보관 기간 만료"
+      : left <= DAY_MS
+        ? hours <= 1
+          ? "1시간 이내"
+          : hours + "시간 남음"
+        : days + "일 남음"
   const when = formatKoreaDateTime(deadline)
   return (
     <time
@@ -78,15 +71,21 @@ function Remaining({ batch, now }: { batch: TrashBatch; now: number }) {
 
 type Item = { batch: TrashBatch; child?: TrashBatch["quotes"][number] }
 
-export function TrashList({ quotes }: { quotes: QuoteListRow[] }) {
-  const { viewer, members } = useMemberPreview()
-  const previews = useQuotePreviews()
-  const { trash, manualNames } = previews
+export function TrashList({
+  trash,
+  activeNames,
+  serverNow,
+}: {
+  trash: TrashBatch[]
+  activeNames: string[]
+  serverNow: number
+}) {
   const router = useRouter()
   const folderId = useSearchParams().get("folder")
   const current = trash.find((batch) => batch.id === folderId && batch.folder)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const [now, setNow] = useState(Date.now)
+  const [clock, setClock] = useState({ base: serverNow, now: serverNow })
+  const now = clock.base === serverNow ? clock.now : serverNow
 
   useEffect(() => {
     if (folderId && !current) router.replace("/trash", { scroll: false })
@@ -94,16 +93,29 @@ export function TrashList({ quotes }: { quotes: QuoteListRow[] }) {
 
   useEffect(() => {
     if (!trash.length) return
-    const update = () => setNow(Date.now())
-    const timer = window.setInterval(update, 60_000)
-    window.addEventListener("focus", update)
-    document.addEventListener("visibilitychange", update)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener("focus", update)
-      document.removeEventListener("visibilitychange", update)
+    // 남은 시간은 서버 시각을 기준으로 표시하고, 삭제 여부는 서버에서 다시 판정합니다.
+    const start = performance.now()
+    const deadline = Math.min(...trash.map(expiresAt))
+    const update = () => {
+      const next = serverNow + performance.now() - start
+      setClock({ base: serverNow, now: next })
+      if (next >= deadline) router.refresh()
     }
-  }, [trash.length])
+    const refresh = () => {
+      if (document.visibilityState === "visible") router.refresh()
+    }
+    const timer = window.setInterval(update, 60_000)
+    const timeout = window.setTimeout(
+      refresh,
+      Math.min(deadline - serverNow, 2_147_000_000)
+    )
+    document.addEventListener("visibilitychange", refresh)
+    return () => {
+      window.clearTimeout(timeout)
+      window.clearInterval(timer)
+      document.removeEventListener("visibilitychange", refresh)
+    }
+  }, [trash, serverNow, router])
 
   const previous = useRef(trash)
   useEffect(() => {
@@ -114,14 +126,10 @@ export function TrashList({ quotes }: { quotes: QuoteListRow[] }) {
     })
     return () => cancelAnimationFrame(frame)
   }, [trash])
-  const { folders } = groupProjects(projectRows(quotes, previews), manualNames)
-  const names = new Set(folders.map((folder) => folder.name))
+  const names = new Set(activeNames)
   const items: Item[] = current
     ? current.quotes.map((child) => ({ batch: current, child }))
     : trash.map((batch) => ({ batch }))
-  const actors = new Map(
-    [...members, viewer].map((member) => [member.id, member.name])
-  )
 
   return (
     <>
@@ -167,7 +175,8 @@ export function TrashList({ quotes }: { quotes: QuoteListRow[] }) {
           </h2>
           <p className="flex items-start gap-1.5 text-sm leading-6 break-keep text-muted-foreground">
             <Clock3 aria-hidden className="mt-1 size-4 shrink-0" />
-            이동 후 {RETENTION_DAYS}일이 지나면 자동으로 영구 삭제됩니다.
+            휴지통으로 옮긴 뒤 {RETENTION_DAYS}일이 지나면 자동으로 영구
+            삭제됩니다.
           </p>
         </div>
         {items.length === 0 ? (
@@ -206,10 +215,9 @@ export function TrashList({ quotes }: { quotes: QuoteListRow[] }) {
               <TableBody className="@max-4xl:block">
                 {items.map(({ batch, child }) => (
                   <TrashRow
-                    key={batch.id + (child?.row.id ?? "")}
+                    key={batch.id + (child?.id ?? batch.quotes.length)}
                     batch={batch}
                     child={child}
-                    actor={actors.get(batch.deletedBy) || withdrawnName}
                     names={names}
                     now={now}
                   />
@@ -226,14 +234,12 @@ export function TrashList({ quotes }: { quotes: QuoteListRow[] }) {
 function TrashRow({
   batch,
   child,
-  actor,
   names,
   now,
-}: Item & { actor: string; names: Set<string>; now: number }) {
+}: Item & { names: Set<string>; now: number }) {
   const folder = child ? undefined : batch.folder
   const detailsId = useId()
-  const item = child ?? batch.quotes[0]
-  const quote = item?.row
+  const quote = child ?? batch.quotes[0]
   const name = folder ?? quoteDisplayName(quote)
   const destination = folder ?? normalizeProjectName(quote.title)
   const Icon = folder ? FolderClosed : FileText
@@ -241,7 +247,7 @@ function TrashRow({
     ? "견적 " + formatNumber(batch.quotes.length) + "건"
     : [
         [
-          item.preview?.copiedTitle !== undefined && "복제본",
+          quote.isCopy && "복제본",
           quote.clientName,
           quote.documentNumber,
           !child && quote.alias && quote.title,
@@ -301,7 +307,7 @@ function TrashRow({
       </TableCell>
       <TableCell className="wrap-anywhere whitespace-normal @max-4xl:col-start-1 @max-4xl:row-start-2 @max-4xl:text-[13px] @max-4xl:text-muted-foreground">
         <span className="mr-2 @4xl:sr-only">삭제한 사람</span>
-        {actor}
+        {batch.actor}
       </TableCell>
       <TableCell className="text-[13px] text-muted-foreground tabular-nums @max-4xl:col-start-1 @max-4xl:row-start-3">
         <span className="mr-2 @max-xs:sr-only @4xl:sr-only">이동 일시</span>
@@ -316,7 +322,7 @@ function TrashRow({
         <TrashActions
           name={name}
           batch={batch}
-          quoteId={child?.row.id}
+          quoteId={child?.id}
           destination={destination}
           detailsId={detailsId}
           details={

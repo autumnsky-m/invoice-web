@@ -85,7 +85,7 @@ export function QuoteItems({ plan }: { plan: Plan }) {
 
   return (
     <div className="min-w-0 text-sm wrap-anywhere break-keep tabular-nums">
-      {/* 구분별로 행 그룹을 나누고 연속된 같은 항목의 제목만 병합합니다. */}
+      {/* 구분별로 행 그룹을 나누고 직접 연결한 내역의 항목명만 병합합니다. */}
       <table
         aria-label={quoteLabels.itemsHeading}
         className="hidden w-full table-fixed border-y border-t-2 border-t-primary text-left text-[13px] leading-5 md:table lg:text-sm [&_td]:px-1.5 [&_td]:py-2.5 lg:[&_td]:px-3 [&_th]:px-1.5 [&_th]:py-2.5 lg:[&_th]:px-3"

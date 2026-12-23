@@ -21,6 +21,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  // 복사한 고객 링크의 토큰이 개발 서버 요청 기록에 남지 않도록 합니다.
+  logging: { incomingRequests: { ignore: [/^\/q\//] } },
   // <Link href>·router.push의 주소를 실제 페이지 목록과 대조해 타입 검사
   typedRoutes: true,
   // 응답 헤더에서 "X-Powered-By: Next.js" 제거 (서버 정보 노출 방지)
@@ -34,7 +36,16 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }]
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/q/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ]
   },
 }
 

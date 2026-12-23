@@ -18,46 +18,58 @@ import {
   matchesProjectText,
   matchesQuote,
 } from "@/lib/quote/projects"
-import { projectRows } from "@/lib/quote/trash"
 import type { ProjectFolder, QuoteListRow } from "@/lib/quote/types"
 
 import { NewFolderDialog, ProjectFolders } from "./project-folders"
 import { QuoteTable } from "./quote-table"
 
-export function QuoteList({ quotes }: { quotes: QuoteListRow[] }) {
-  const { changes, aliases, manualNames, activeProject } = useQuotePreviews()
+export function QuoteList({
+  quotes,
+  manualFolders,
+}: {
+  quotes: QuoteListRow[]
+  manualFolders: { name: string; version: string }[]
+}) {
+  const { activeProject, restoringProject } = useQuotePreviews()
   const router = useRouter()
   const hasProject = useSearchParams().has("project")
 
   const searchRef = useRef<HTMLInputElement>(null)
-  const previousAliases = useRef(aliases)
+  const previousQuotes = useRef(quotes)
 
   // 검색 중 별칭이 바뀌어 원래 더보기 버튼까지 사라지면 검색창으로 돌아갑니다.
   useEffect(() => {
-    if (previousAliases.current === aliases) return
-    previousAliases.current = aliases
+    if (previousQuotes.current === quotes) return
+    previousQuotes.current = quotes
     const frame = requestAnimationFrame(() => {
-      if (document.activeElement === document.body) searchRef.current?.focus()
+      if (searchRef.current?.value && document.activeElement === document.body)
+        searchRef.current.focus()
     })
     return () => cancelAnimationFrame(frame)
-  }, [aliases])
+  }, [quotes])
 
-  const all = projectRows(quotes, { changes, aliases })
-  const { folders, unfiled } = groupProjects(all, manualNames)
+  const versions = new Map(manualFolders.map((f) => [f.name, f.version]))
+  const { folders, unfiled } = groupProjects(quotes, [...versions.keys()])
   const current = folders.find((folder) => folder.name === activeProject)
 
-  // 마지막 견적이 이동·삭제된 자동 폴더와 새로고침 후의 임시 주소를 정리합니다.
+  // 같은 탭의 탐색 위치를 읽은 뒤 존재하지 않는 폴더 주소만 정리합니다.
   useEffect(() => {
-    if (hasProject && !current) router.replace("/quotes", { scroll: false })
-  }, [hasProject, current, router])
+    if (!restoringProject && hasProject && !current)
+      router.replace("/quotes", { scroll: false })
+  }, [restoringProject, hasProject, current, router])
+
+  if (restoringProject) return null
 
   return (
     <ProjectBrowser
       key={current?.name ?? ""}
-      folders={folders}
+      folders={folders.map((folder) => ({
+        ...folder,
+        version: versions.get(folder.name),
+      }))}
       current={current}
       unfiled={unfiled}
-      all={all}
+      all={quotes}
       searchRef={searchRef}
     />
   )

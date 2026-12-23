@@ -1,5 +1,5 @@
 import { RotateCcw, Trash2 } from "lucide-react"
-import { useRef, type ReactNode, type RefObject } from "react"
+import { useRef, useState, type ReactNode, type RefObject } from "react"
 
 import {
   AlertDialog,
@@ -31,17 +31,23 @@ export function TrashDialog({
   action: keyof typeof labels
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: () => void
+  onConfirm: () => Promise<boolean>
   triggerRef: RefObject<HTMLButtonElement | null>
   name: string
   children: ReactNode
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const [pending, setPending] = useState(false)
   const Icon = action === "restore" ? RotateCcw : Trash2
   const [title, label] = labels[action]
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!pending) onOpenChange(value)
+      }}
+    >
       <AlertDialogContent
         initialFocus={cancelRef}
         finalFocus={triggerRef}
@@ -67,19 +73,24 @@ export function TrashDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex-row flex-wrap justify-end">
-          <AlertDialogCancel ref={cancelRef} size="lg">
+          <AlertDialogCancel ref={cancelRef} size="lg" disabled={pending}>
             취소
           </AlertDialogCancel>
           <AlertDialogAction
             type="button"
             size="lg"
             variant={action === "purge" ? "destructive" : "default"}
-            onClick={() => {
-              onOpenChange(false)
-              onConfirm()
+            disabled={pending}
+            onClick={async () => {
+              if (pending) return
+              setPending(true)
+              const done = await onConfirm()
+              setPending(false)
+              if (done) onOpenChange(false)
+              else requestAnimationFrame(() => cancelRef.current?.focus())
             }}
           >
-            {label}
+            {pending ? "처리 중" : label}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

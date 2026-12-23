@@ -1,11 +1,12 @@
 "use client"
 
 import { Download, History } from "lucide-react"
+import { usePathname } from "next/navigation"
 import { useState } from "react"
-import { toast } from "sonner"
 
 import { Container } from "@/components/common/container"
-import { Button } from "@/components/ui/button"
+import { QuoteLogo } from "@/components/common/quote-logo"
+import { buttonVariants } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatCurrency, formatDate } from "@/lib/format"
 import { quoteLabels as labels } from "@/lib/quote/labels"
@@ -16,12 +17,21 @@ import { QuoteItems } from "./quote-items"
 import { QuoteSummary } from "./quote-summary"
 import { QuoteTotals } from "./quote-totals"
 
-function DocumentHeader({ quote }: { quote: Quote }) {
+function DocumentHeader({ quote, index }: { quote: Quote; index: number }) {
+  const path = usePathname()
   return (
-    <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 md:mb-6">
-      <h1 className="text-[26px] font-bold tracking-tight sm:text-[32px]">
-        {labels.heading}
-      </h1>
+    <header className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-3 sm:gap-x-4 md:mb-6">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        {quote.images?.logo && (
+          <QuoteLogo
+            src={quote.images.logo}
+            className="h-9 max-w-[74px] sm:h-10 sm:max-w-[118px]"
+          />
+        )}
+        <h1 className="text-[26px] font-bold tracking-tight sm:text-[32px]">
+          {labels.heading}
+        </h1>
+      </div>
       <div className="order-last flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground md:order-none md:w-auto md:border-l md:pl-4 md:text-sm">
         <span className="flex flex-wrap items-center gap-x-2 md:hidden">
           {labels.documentNumber}
@@ -42,14 +52,16 @@ function DocumentHeader({ quote }: { quote: Quote }) {
           </span>
         </div>
       )}
-      <Button
-        size="lg"
-        className="ml-auto h-11 gap-2 rounded-[10px] px-4 text-sm font-semibold sm:px-5 sm:text-[15px]"
-        onClick={() => toast.info(labels.pdfPending)}
+      <a
+        href={`${path}/pdf?plan=${index + 1}`}
+        className={cn(
+          buttonVariants({ size: "lg" }),
+          "ml-auto h-11 gap-2 rounded-[10px] px-4 text-sm font-semibold max-[400px]:gap-1.5 max-[400px]:px-2.5 sm:px-5 sm:text-[15px]"
+        )}
       >
         <Download aria-hidden />
         {labels.downloadPdf}
-      </Button>
+      </a>
     </header>
   )
 }
@@ -124,7 +136,7 @@ export function CustomerQuote({ quote }: { quote: Quote }) {
   return (
     <Container className="my-3 min-w-0 px-2.5 sm:my-6 md:px-5 lg:my-8 lg:px-8">
       <article className="min-w-0 rounded-2xl border bg-card px-4 py-5 wrap-anywhere shadow-xs sm:px-6 sm:py-7 lg:px-10 lg:py-9">
-        <DocumentHeader quote={quote} />
+        <DocumentHeader quote={quote} index={index} />
         {multiple ? (
           <Tabs
             value={index}

@@ -1,17 +1,16 @@
+import { Trash2 } from "lucide-react"
+import Link from "next/link"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { connection } from "next/server"
+import { z } from "zod"
 
+import { EmptyState } from "@/components/common/empty-state"
+import { OperatorPageHeader } from "@/components/layout/operator-page-header"
+import { buttonVariants } from "@/components/ui/button"
 import { QuoteEditor } from "@/components/sections/quote-editor/quote-editor"
-import {
-  mockPublishQuote,
-  mockSaveQuote,
-  mockUnpublishQuote,
-} from "@/lib/mock/actions"
-import { getRestorableValues, mockQuotes } from "@/lib/mock/quotes"
-import { mockSupplier } from "@/lib/mock/supplier"
-import { normalizeItems } from "@/lib/quote/groups"
-import { resolvePreviewId } from "@/lib/quote/list"
-import type { QuoteFormValues } from "@/lib/quote/types"
+import { quoteStore } from "@/lib/quote-store/store"
+import { quoteFormSchema } from "@/lib/validations/quote"
 
 export const metadata: Metadata = {
   title: "견적 작성",
@@ -21,48 +20,52 @@ export default async function QuoteEditorPage({
   params,
 }: PageProps<"/quotes/[id]">) {
   const { id } = await params
-  const sourceId = resolvePreviewId(id)
-  const quote = mockQuotes.find((item) => item.id === (sourceId ?? id))
-  if (!quote) notFound()
+  if (!z.uuid().safeParse(id).success) notFound()
 
-  const defaultValues: QuoteFormValues = {
-    plans: quote.plans.map((plan) => ({
-      ...plan,
-      items: normalizeItems(plan.items),
-    })),
-    title: quote.title,
-    clientName: quote.clientName,
-    eventPeriod: quote.eventPeriod,
-    venue: quote.venue,
-    paymentTerms: quote.paymentTerms,
-    issueDate: quote.issueDate,
-    validDays: quote.validDays,
-    notice: quote.notice,
-    managementRate: quote.managementRate,
-    profitRate: quote.profitRate,
-    roundingUnit: quote.roundingUnit,
+  await connection()
+  const editor = await quoteStore.getEditor(id)
+  if (!editor) notFound()
+  if (editor.kind === "trash") {
+    return (
+      <>
+        <OperatorPageHeader title="견적 작성" />
+        <EmptyState
+          icon={Trash2}
+          className="m-5 min-h-80 rounded-2xl border-solid bg-card px-5 break-keep"
+          title="휴지통으로 이동한 견적입니다"
+          description="휴지통에서 복원한 후 다시 열 수 있습니다."
+          action={
+            <Link
+              href={
+                editor.folderId ? `/trash?folder=${editor.folderId}` : "/trash"
+              }
+              className={buttonVariants({ variant: "outline" })}
+            >
+              휴지통으로 이동
+            </Link>
+          }
+        />
+      </>
+    )
   }
+  const { quote, supplier } = editor
 
-  // 미리보기는 원본의 발행 정보와 임시저장 안내를 물려받지 않습니다.
   return (
     <QuoteEditor
-      key={id}
+      key={`${id}:${quote.status}`}
       id={id}
-      status={sourceId ? "draft" : quote.status}
-      documentNumber={sourceId ? null : quote.documentNumber}
+      status={quote.status}
       sharePath={
-        !sourceId && quote.status === "published" && quote.shareToken
+        quote.status === "published" && quote.shareToken
           ? `/q/${quote.shareToken}`
           : null
       }
-      supplier={mockSupplier}
-      defaultValues={defaultValues}
-      restorableValues={
-        sourceId ? null : getRestorableValues(id, defaultValues)
-      }
-      saveAction={mockSaveQuote}
-      publishAction={mockPublishQuote}
-      unpublishAction={mockUnpublishQuote}
+      updatedAt={quote.updatedAt}
+      documentNumber={quote.documentNumber}
+      alias={quote.alias ?? ""}
+      supplier={supplier}
+      images={editor.images}
+      defaultValues={quoteFormSchema.parse(quote)}
     />
   )
 }

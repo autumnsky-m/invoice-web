@@ -3,12 +3,15 @@ import { useId } from "react"
 
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useQuoteAlias } from "@/hooks/use-quote-alias"
+import type { useQuoteAlias } from "@/hooks/use-quote-alias"
 
 /** 운영자에게만 보이는 별칭은 견적서의 저장·발행 필드와 분리합니다. */
-export function QuoteAliasInput({ quoteId }: { quoteId: string }) {
+export function QuoteAliasInput({
+  alias,
+}: {
+  alias: ReturnType<typeof useQuoteAlias>
+}) {
   const id = useId()
-  const alias = useQuoteAlias(quoteId)
 
   return (
     <div className="grid items-center gap-2 @xs:grid-cols-[var(--label-width,4.75rem)_minmax(0,1fr)]">
@@ -17,7 +20,6 @@ export function QuoteAliasInput({ quoteId }: { quoteId: string }) {
       </Label>
       <div className="relative">
         <Input
-          key={quoteId}
           {...alias}
           id={id}
           aria-describedby={`${id}-access`}

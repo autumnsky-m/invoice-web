@@ -1,150 +1,80 @@
 "use client"
 
-import { Trash2 } from "lucide-react"
-import Link from "next/link"
 import { useEffect, useRef, useState, useTransition } from "react"
 import { FormProvider, useForm, type FieldPath } from "react-hook-form"
 import { toast } from "sonner"
 import { useBoolean } from "usehooks-ts"
 
-import { EmptyState } from "@/components/common/empty-state"
-import { OperatorPageHeader } from "@/components/layout/operator-page-header"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
-import { useSupplier } from "@/components/providers/supplier-provider"
-import { buttonVariants } from "@/components/ui/button"
-import { calculatePlan } from "@/lib/quote/calculate"
-import { quoteLabels } from "@/lib/quote/labels"
-import { toQuoteListRow } from "@/lib/quote/list"
-import type {
-  PublishResult,
-  QuoteFormValues,
-  SaveResult,
-} from "@/lib/quote/types"
-import type { QuotePreview } from "@/lib/quote/trash"
-import type { Supplier } from "@/lib/validations/quote"
+import { useQuoteDraft } from "@/hooks/use-quote-draft"
+import {
+  checkForExport,
+  checkForPublish,
+  checkForSave,
+} from "@/lib/quote/check"
+import type { QuoteFieldIssue, QuoteFormValues } from "@/lib/quote/types"
+import {
+  publishQuoteAction,
+  saveQuoteAction,
+  unpublishQuoteAction,
+} from "@/lib/quote-store/actions"
+import type { SupplierImages } from "@/lib/supplier-images"
+import { supplierSchema, type Supplier } from "@/lib/validations/quote"
 
 import { DraftRestoreNotice } from "./draft-restore-notice"
 import { EditorHeader, type EditorStatus } from "./editor-header"
 import { InfoPanel } from "./info-panel"
 import { MissingFieldsDialog } from "./missing-fields-dialog"
-import { overviewLabels, overviewNames } from "./overview-card"
+import { overviewNames } from "./overview-card"
 import { PlanTabs } from "./plan-tabs"
 import { UnpublishDialog } from "./unpublish-dialog"
 
 export type { QuoteFormValues } from "@/lib/quote/types"
 
-type MissingFields = Extract<SaveResult, { reason: "missing" }>["fields"]
-type QuoteDocument = EditorStatus & { documentNumber: string | null }
-type QuoteEditorProps = QuoteDocument & {
+type QuoteEditorProps = EditorStatus & {
   id: string
+  updatedAt: string
+  documentNumber: string | null
+  alias: string
   supplier: Supplier
+  images: SupplierImages
   defaultValues: QuoteFormValues
-  restorableValues: QuoteFormValues | null
-  saveAction: (id: string, values: QuoteFormValues) => Promise<SaveResult>
-  publishAction: (id: string, values: QuoteFormValues) => Promise<PublishResult>
-  unpublishAction: (id: string) => Promise<SaveResult>
 }
 
-export function QuoteEditor(props: QuoteEditorProps) {
-  const { changes, trash } = useQuotePreviews()
-  const preview = changes.get(props.id)
-  if (preview !== null)
-    return <ActiveQuoteEditor {...props} preview={preview} />
-
-  const batch = trash.find((item) =>
-    item.quotes.some(({ row }) => row.id === props.id)
-  )
-  return (
-    <>
-      <OperatorPageHeader title="견적 작성" />
-      <EmptyState
-        icon={Trash2}
-        className="m-5 min-h-80 rounded-2xl border-solid bg-card px-5 break-keep"
-        title={batch ? "휴지통으로 이동한 견적입니다" : "삭제된 견적입니다"}
-        description={
-          batch
-            ? "휴지통에서 복원한 후 다시 열 수 있습니다."
-            : "프로젝트에서 다른 견적을 선택해 주세요."
-        }
-        action={
-          batch ? (
-            <Link
-              href={batch.folder ? `/trash?folder=${batch.id}` : "/trash"}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              휴지통으로 이동
-            </Link>
-          ) : (
-            <Link
-              href="/quotes"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              프로젝트로 이동
-            </Link>
-          )
-        }
-      />
-    </>
-  )
-}
-
-function ActiveQuoteEditor({
-  preview,
+export function QuoteEditor({
   id,
   status,
   sharePath,
+  updatedAt,
   documentNumber,
+  alias,
   supplier,
+  images,
   defaultValues,
-  restorableValues,
-  saveAction,
-  publishAction,
-  unpublishAction,
-}: QuoteEditorProps & { preview: QuotePreview | undefined }) {
-  const { save } = useQuotePreviews()
-  const initialValues =
-    preview?.values ??
-    (preview
-      ? {
-          ...defaultValues,
-          title: preview.suggestedTitle ?? defaultValues.title,
-          issueDate: preview.row.issueDate,
-        }
-      : defaultValues)
-  const form = useForm<QuoteFormValues>({ defaultValues: initialValues })
-  const { supplier: currentSupplier } = useSupplier(supplier)
-  const quote: QuoteDocument = preview
-    ? {
-        status: preview.row.status,
-        documentNumber: preview.row.documentNumber,
-        sharePath: preview.sharePath,
-      }
-    : { status, sharePath, documentNumber }
-
-  function savePreview(values: QuoteFormValues, next: QuoteDocument) {
-    save({
-      row: toQuoteListRow({
-        ...values,
-        id,
-        status: next.status,
-        documentNumber: next.documentNumber,
-      }),
-      values: structuredClone(values),
-      copiedTitle: preview?.copiedTitle,
-      sharePath: next.sharePath,
-    })
-  }
-  const published = quote.status === "published"
-  const overviewEdit = useBoolean(
-    !published && (!initialValues.title.trim() || !!preview?.suggestedTitle)
-  )
+}: QuoteEditorProps) {
+  const { newDraft, finishDraft } = useQuotePreviews()
+  const published = status === "published"
+  const suggestedTitle =
+    newDraft?.id === id && !defaultValues.title
+      ? newDraft.suggestedTitle
+      : undefined
+  const form = useForm<QuoteFormValues>({
+    defaultValues: suggestedTitle
+      ? { ...defaultValues, title: suggestedTitle }
+      : defaultValues,
+  })
+  const draft = useQuoteDraft(form, id, status, defaultValues, updatedAt)
+  const hasRecovery = !!draft.recovery
+  const overviewEdit = useBoolean(!published && !defaultValues.title.trim())
   const supplierEdit = useBoolean()
-  const unpublish = useBoolean()
+  const unpublishDialog = useBoolean()
   const [pending, startTransition] = useTransition()
-  const [recovery, setRecovery] = useState(preview ? null : restorableValues)
-  const [missing, setMissing] = useState<MissingFields>([])
+  const [issues, setIssues] = useState<QuoteFieldIssue[]>([])
+  const [overviewKey, setOverviewKey] = useState(0)
   const [tabs, setTabs] = useState({ key: 0, index: 0 })
 
+  const [exporting, setExporting] = useState(false)
+  const readSupplier = useRef<(() => Supplier) | null>(null)
   const actionRef = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
 
@@ -156,21 +86,16 @@ function ActiveQuoteEditor({
     }
     if (!returnFocus.current) return
     returnFocus.current = false
-    if (missing.length || unpublish.value) return
+    if (issues.length) return
     const frame = requestAnimationFrame(() => {
       if (document.activeElement === document.body) actionRef.current?.focus()
     })
     return () => cancelAnimationFrame(frame)
-  }, [pending, recovery, missing.length, unpublish.value])
-
-  function dismissRecovery() {
-    returnFocus.current = true
-    setRecovery(null)
-  }
+  }, [pending, issues.length, hasRecovery])
 
   function showFirstField() {
-    const path = missing[0]?.path
-    setMissing([])
+    const { path, message } = issues[0] ?? {}
+    setIssues([])
     if (!path) return
 
     const plan = /^plans\.(\d+)\.items/.exec(path)
@@ -183,88 +108,72 @@ function ActiveQuoteEditor({
       overviewEdit.setTrue()
     }
     requestAnimationFrame(() => {
-      if (path.endsWith(".items"))
-        document.getElementById("add-category")?.focus()
+      if (path.endsWith(".items")) {
+        document
+          .getElementById(message ? "plan-calculation-error" : "add-category")
+          ?.focus()
+      } else if (path.endsWith(".category"))
+        document.getElementById("assign-category")?.focus()
       else if (path === "supplier.companyName")
         document.getElementById("supplier-companyName")?.focus()
+      else if (path.endsWith(".manualAmount"))
+        document.getElementById(path)?.focus()
       else form.setFocus(path as FieldPath<QuoteFormValues>)
     })
   }
 
   function restore() {
-    if (!recovery) return
-    form.reset(recovery, { keepDefaultValues: true })
+    if (!draft.recovery) return
+    returnFocus.current = true
+    draft.restore()
     setTabs((prev) => ({ key: prev.key + 1, index: 0 }))
-    overviewEdit.setFalse()
-    dismissRecovery()
-    toast.success("임시저장한 내용을 불러왔습니다.")
+    setOverviewKey((key) => key + 1)
+    overviewEdit.setValue(draft.recovery.editOverview)
+    toast.success("이 브라우저에 보관한 내용을 불러왔습니다.")
   }
 
-  function submit(publish: boolean) {
+  function submit(mode: "save" | "publish") {
     if (pending || published) return
+    const publish = mode === "publish"
+    // 공급자 정보는 별도 저장이므로 편집 중인 값을 버리거나 이전 정보로 발행하지 않습니다.
     if (publish && supplierEdit.value) {
       toast.info("공급자 정보 수정을 저장하거나 취소한 뒤 발행해 주세요.")
+      document.getElementById("supplier-companyName")?.focus()
       return
     }
+    const values = form.getValues()
+    const check = publish
+      ? checkForPublish(values, supplier)
+      : checkForSave(values)
+    if (!check.ok) {
+      if (overviewEdit.value) void form.trigger(overviewNames)
+      setIssues(check.fields)
+      return
+    }
+
     startTransition(async () => {
-      const values = form.getValues()
       const failed = () => {
         toast.error(
-          "견적을 저장하지 못했습니다. 입력한 내용은 그대로 남아 있습니다."
+          publish
+            ? "견적을 발행하지 못했습니다. 입력한 내용은 그대로 남아 있습니다."
+            : "견적을 저장하지 못했습니다. 입력한 내용은 그대로 남아 있습니다."
         )
       }
       try {
-        // 이미 화면에 표시된 행사 입력 오류를 예시 응답과 같은 창에 안내합니다.
-        const fields: MissingFields = []
-        if (overviewEdit.value && !(await form.trigger(overviewNames))) {
-          for (const path of overviewNames) {
-            if (form.getFieldState(path).invalid)
-              fields.push({ path, label: overviewLabels[path] })
-          }
-        }
-        const result: PublishResult = publish
-          ? await publishAction(id, values)
-          : await saveAction(id, values)
-        if (!result.ok && result.reason === "missing") {
-          const displayed = new Set(fields.map(({ path }) => path))
-          fields.push(
-            ...result.fields.filter(({ path }) => !displayed.has(path))
-          )
-        }
-        if (publish && !currentSupplier.companyName.trim()) {
-          fields.push({
-            path: "supplier.companyName",
-            label: `공급자 ${quoteLabels.supplier.companyName}`,
-          })
-        }
-        if (fields.length) {
-          setMissing(fields)
+        const result = publish
+          ? await publishQuoteAction(id, values)
+          : await saveQuoteAction(id, values)
+        if (!result.ok) {
+          if (result.reason === "failed") return failed()
+          setIssues(result.fields)
           return
         }
-        if (!result.ok) return failed()
-        for (const plan of values.plans) {
-          const { error } = calculatePlan(plan.items, values)
-          if (error) {
-            toast.error(`${plan.name} · ${error}`)
-            return
-          }
-        }
-        if (publish) {
-          if (!result.documentNumber || !result.shareToken) return failed()
-          savePreview(values, {
-            status: "published",
-            documentNumber: result.documentNumber,
-            sharePath: `/q/${result.shareToken}`,
-          })
-        } else savePreview(values, quote)
         form.reset(values)
+        draft.clear()
+        finishDraft(id)
         overviewEdit.setFalse()
-        setRecovery(null)
         toast.success(
-          publish ? "견적을 발행했습니다." : "견적을 임시저장했습니다.",
-          {
-            description: "새로고침하면 예시 상태로 돌아갑니다.",
-          }
+          publish ? "견적을 발행했습니다." : "견적을 임시저장했습니다."
         )
       } catch {
         failed()
@@ -272,38 +181,88 @@ function ActiveQuoteEditor({
     })
   }
 
-  function cancelPublication() {
-    if (pending || !published) return
-    startTransition(async () => {
-      try {
-        const result = await unpublishAction(id)
-        if (result.ok) {
-          savePreview(form.getValues(), {
-            status: "draft",
-            documentNumber: quote.documentNumber,
-            sharePath: null,
-          })
-          unpublish.setFalse()
-          toast.success("발행을 취소했습니다. 문서번호는 유지됩니다.")
-          return
-        }
-      } catch {
-        // 통신 오류도 같은 안내를 표시하고 발행 상태를 유지합니다.
+  async function exportExcel() {
+    if (pending || exporting) return
+    const values = form.getValues()
+    const check = checkForExport(values)
+    if (!check.ok) {
+      setIssues(check.fields)
+      return
+    }
+    const editingSupplier = readSupplier.current?.()
+    if (editingSupplier) {
+      const result = supplierSchema.safeParse(editingSupplier)
+      if (!result.success) {
+        toast.error("공급자 정보의 번호에는 숫자와 하이픈(-)만 입력해 주세요.")
+        document
+          .getElementById(
+            "supplier-" + result.error.issues[0].path[0].toString()
+          )
+          ?.focus()
+        return
       }
-      toast.error("발행을 취소하지 못했습니다. 다시 시도해 주세요.")
+    }
+
+    setExporting(true)
+    try {
+      const response = await fetch(`/quotes/${id}/excel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          published ? { status } : { status, values, supplier: editingSupplier }
+        ),
+      })
+      if (response.status === 409) {
+        toast.error("견적의 발행 상태가 바뀌었습니다. 다시 열어 확인해 주세요.")
+        return
+      }
+      if (!response.ok) throw new Error()
+      const name = response.headers
+        .get("Content-Disposition")
+        ?.split("filename*=UTF-8''")[1]
+      const link = document.createElement("a")
+      link.download = name ? decodeURIComponent(name) : "견적서.xlsx"
+      const url = URL.createObjectURL(await response.blob())
+      link.href = url
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch {
+      toast.error(
+        "Excel 파일을 내려받지 못했습니다. 입력한 내용은 그대로 남아 있습니다."
+      )
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  function unpublish() {
+    if (!published || pending) return
+    startTransition(async () => {
+      const result = await unpublishQuoteAction(id).catch(() => null)
+      if (!result?.ok) {
+        toast.error("발행을 취소하지 못했습니다. 다시 시도해 주세요.")
+        return
+      }
+      unpublishDialog.setFalse()
+      toast.success("발행을 취소했습니다. 견적을 수정할 수 있습니다.")
     })
   }
 
   return (
     <FormProvider {...form}>
       <EditorHeader
+        logo={images.logo}
         actionRef={actionRef}
-        status={quote.status}
-        sharePath={quote.sharePath}
+        status={status}
+        sharePath={sharePath}
         pending={pending}
-        onSave={() => submit(false)}
-        onPublish={() => submit(true)}
-        onUnpublish={unpublish.setTrue}
+        exporting={exporting}
+        onExport={exportExcel}
+        onSave={() => submit("save")}
+        onPublish={() => submit("publish")}
+        onUnpublish={unpublishDialog.setTrue}
       />
       <form
         className="@container flex flex-1 flex-col gap-5 rounded-b-2xl bg-background/60 p-4 lg:p-6"
@@ -311,36 +270,56 @@ function ActiveQuoteEditor({
         aria-busy={pending}
         inert={pending}
       >
-        {recovery && !published && (
+        {draft.storageUnavailable && (
+          <p
+            role="status"
+            className="rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-sm break-keep"
+          >
+            이 브라우저에 변경 내용을 보관할 수 없습니다. 화면을 떠나기 전에
+            상단 임시저장을 눌러 주세요.
+          </p>
+        )}
+        {draft.recovery && (
           <DraftRestoreNotice
             disabled={pending}
+            serverChanged={draft.recovery.serverChanged}
             onRestore={restore}
-            onDiscard={dismissRecovery}
+            onDiscard={() => {
+              returnFocus.current = true
+              draft.discard()
+            }}
           />
         )}
         <InfoPanel
+          overviewKey={overviewKey}
           quoteId={id}
-          supplier={currentSupplier}
-          documentNumber={quote.documentNumber}
+          alias={alias}
+          supplier={supplier}
+          seal={images.seal}
+          documentNumber={documentNumber}
           disabled={published}
           overviewEdit={overviewEdit}
           supplierEdit={supplierEdit}
+          readSupplier={readSupplier}
         />
         <PlanTabs
-          key={tabs.key}
-          initialIndex={tabs.index}
+          key={overviewKey}
+          tableKey={tabs.key}
+          index={tabs.index}
+          setIndex={(index) => setTabs((prev) => ({ ...prev, index }))}
+          pending={pending}
           disabled={published}
         />
       </form>
       <MissingFieldsDialog
-        open={missing.length > 0}
-        fields={missing}
+        open={issues.length > 0}
+        fields={issues}
         onConfirm={showFirstField}
       />
       <UnpublishDialog
-        open={unpublish.value}
-        onOpenChange={unpublish.setValue}
-        onConfirm={cancelPublication}
+        open={unpublishDialog.value}
+        onOpenChange={unpublishDialog.setValue}
+        onConfirm={unpublish}
         pending={pending}
       />
     </FormProvider>

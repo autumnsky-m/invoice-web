@@ -13,6 +13,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { percentFormat } from "@/lib/format"
+import { overviewTextError } from "@/lib/quote/check"
 import { quoteLabels } from "@/lib/quote/labels"
 import { numericError } from "@/lib/quote/numbers"
 import { cn } from "@/lib/utils"
@@ -108,14 +109,14 @@ function TextControl({ name }: { name: TextName }) {
       name={name}
       control={control}
       rules={{
-        validate: (value) => {
-          if (required && !value.trim()) return "값을 입력해 주세요."
-          if (name === "issueDate" && !/^\d{4}-/.test(value)) {
-            return "작성일의 연도를 네 자리로 입력해 주세요."
-          }
-        },
+        validate: (value) =>
+          required ? overviewTextError(name, value) : undefined,
       }}
       render={({ field, fieldState: { error } }) => {
+        // 복구한 날짜가 달력에 없더라도 원문을 보고 직접 고칠 수 있게 합니다.
+        const showCalendar =
+          name === "issueDate" &&
+          (!field.value || !overviewTextError("issueDate", field.value))
         const props = {
           ...field,
           id: name,
@@ -144,7 +145,7 @@ function TextControl({ name }: { name: TextName }) {
             ) : (
               <Input
                 {...props}
-                type={name === "issueDate" ? "date" : "text"}
+                type={showCalendar ? "date" : "text"}
                 className={cn(inputClass, "@max-xl:px-2")}
               />
             )}

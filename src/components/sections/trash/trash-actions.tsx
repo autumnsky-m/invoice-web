@@ -1,12 +1,12 @@
 import { RotateCcw, Trash2 } from "lucide-react"
 import { useRef, useState } from "react"
 
-import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import { Button } from "@/components/ui/button"
 import { formatNumber } from "@/lib/format"
 import type { TrashBatch } from "@/lib/quote/trash"
 
 import { TrashDialog } from "./trash-dialog"
+import { resolveTrashItem } from "./trash-operations"
 
 export function TrashActions({
   batch,
@@ -25,7 +25,6 @@ export function TrashActions({
   detailsId: string
   merge: boolean
 }) {
-  const { resolve } = useQuotePreviews()
   const [action, setAction] = useState<"restore" | "purge" | null>(null)
   const restoreRef = useRef<HTMLButtonElement>(null)
   const purgeRef = useRef<HTMLButtonElement>(null)
@@ -68,7 +67,18 @@ export function TrashActions({
           onOpenChange={(open) => {
             if (!open) setAction(null)
           }}
-          onConfirm={() => resolve(batch.id, action, quoteId)}
+          onConfirm={() =>
+            resolveTrashItem(
+              quoteId
+                ? { kind: "quote", batchId: batch.id, quoteId }
+                : {
+                    kind: "batch",
+                    batchId: batch.id,
+                    count: batch.quotes.length,
+                  },
+              action
+            )
+          }
           triggerRef={action === "restore" ? restoreRef : purgeRef}
         >
           <span className="mb-3 block text-[13px] wrap-anywhere whitespace-pre-line tabular-nums">
@@ -78,7 +88,7 @@ export function TrashActions({
             <>
               {scope} 영구 삭제합니다.
               <span className="mt-1 block font-medium text-destructive">
-                삭제 후에는 복원할 수 없습니다.
+                영구 삭제하면 복원할 수 없습니다.
               </span>
             </>
           ) : (

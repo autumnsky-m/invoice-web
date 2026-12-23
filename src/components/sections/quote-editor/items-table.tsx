@@ -17,12 +17,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useQuoteChange } from "@/hooks/use-quote-history"
 import { formatNumber } from "@/lib/format"
 import { calculatePlan } from "@/lib/quote/calculate"
 import {
   groupItems,
   moveGroup,
-  moveToGroup,
+  editItem,
+  canMerge,
+  itemBlocks,
+  type ItemAction,
   normalizeItems,
 } from "@/lib/quote/groups"
 import { quoteLabels } from "@/lib/quote/labels"
@@ -45,7 +49,7 @@ function ItemColumns() {
         <col className="w-18" />
         <col className="w-18" />
         <col className="w-28" />
-        <col className="w-29" />
+        <col className="w-32" />
         <col className="w-30" />
         <col className="w-19" />
         <col className="w-11" />
@@ -102,8 +106,9 @@ export function ItemsTable({
 }) {
   const { control, getValues, setFocus, setValue } =
     useFormContext<QuoteFormValues>()
+  const record = useQuoteChange()
   const name = `plans.${planIndex}.items` as const
-  const { fields, replace, move } = useFieldArray({
+  const { fields, replace } = useFieldArray({
     control,
     name,
     keyName: "key",
@@ -118,6 +123,10 @@ export function ItemsTable({
     roundingUnit,
   })
   const groups = groupItems(fields.map((field, index) => ({ ...field, index })))
+  const numbers: number[] = []
+  let count = 0
+  for (const field of fields)
+    numbers.push(field.continuesItem ? count : ++count)
   const names = groups.map((group) => group.category)
   const [collapsed, setCollapsed] = useState<string[]>([])
   const [action, setAction] = useState<GroupAction | null>(null)
@@ -125,7 +134,12 @@ export function ItemsTable({
   const focusRow = useRef<number | null>(null)
 
   // 편집 중인 값은 fields 스냅샷이 아닌 폼에서 읽습니다. 구조 변경 뒤에도 대상 행으로 복귀합니다.
-  function commit(rows: QuoteItem[], focusId?: string) {
+  function commit(
+    label: string,
+    rows: QuoteItem[],
+    focusId?: string,
+    deleted?: string
+  ) {
     const ordered = normalizeItems(rows)
     const index = ordered.findIndex((item) => item.id === focusId)
     if (index >= 0 || !ordered.length) focusRow.current = index
@@ -135,17 +149,20 @@ export function ItemsTable({
         (key) => available.has(key) && key !== ordered[index]?.category
       )
     )
-    replace(ordered)
+    record(label, () => replace(ordered), { deleted })
   }
   useEffect(() => {
     const index = focusRow.current
     if (index === null) return
     if (index < 0) addButtonRef.current?.focus()
-    else setFocus(`${name}.${index}.name`)
+    else
+      setFocus(
+        `${name}.${index}.${fields[index].continuesItem ? "description" : "name"}`
+      )
     focusRow.current = null
   }, [fields, name, setFocus])
 
-  function addItem(category: string) {
+  function addItem(category: string, parentId?: string) {
     const current = getValues(name)
     const item: QuoteItem = {
       id: crypto.randomUUID(),
@@ -159,7 +176,17 @@ export function ItemsTable({
       note: "",
       position: current.length,
     }
-    commit([...current, item], item.id)
+    commit(
+      parentId
+        ? "내역 추가"
+        : names.includes(category)
+          ? "행 추가"
+          : "구분 추가",
+      parentId
+        ? editItem(current, parentId, { type: "append", detail: item })
+        : [...current, item],
+      item.id
+    )
   }
 
   function confirmGroup(category: string) {
@@ -171,6 +198,7 @@ export function ItemsTable({
         item.category === action.category ? { ...item, category } : item
       )
       commit(
+        names.includes(category) ? "구분 합치기" : "구분 이름 변경",
         changed,
         current.find((item) => item.category === action.category)?.id
       )
@@ -178,17 +206,41 @@ export function ItemsTable({
       const remaining = current.filter(
         (item) => item.category !== action.category
       )
-      commit(remaining, remaining[0]?.id)
+      commit(
+        "구분 삭제",
+        remaining,
+        undefined,
+        `‘${action.category || "미분류"}’ 구분을 삭제했습니다.`
+      )
     }
     setAction(null)
   }
 
-  function moveRow(index: number, direction: -1 | 1) {
-    const to = index + direction
-    focusRow.current = to
-    move(index, to)
-    for (const i of [index, to])
-      setValue(`${name}.${i}.position`, i, { shouldDirty: true })
+  function applyAction(index: number, change: ItemAction) {
+    if (disabled) return
+    const current = getValues(name)
+    const { id } = current[index]
+    const next = editItem(current, id, change)
+    if (next === current) return
+    const multiple =
+      current[index].continuesItem || current[index + 1]?.continuesItem
+    const label = {
+      move: "항목 이동",
+      moveDetail: "내역 이동",
+      transfer: "구분 이동",
+      append: "내역 추가",
+      merge: "항목 합치기",
+      split: "항목 분리",
+      remove: multiple ? "내역 삭제" : "행 삭제",
+    }[change.type]
+    if (change.type === "remove") {
+      commit(
+        label,
+        next,
+        undefined,
+        multiple ? "내역을 삭제했습니다." : "행을 삭제했습니다."
+      )
+    } else commit(label, next, id)
   }
 
   const addButton = !disabled && (
@@ -228,6 +280,7 @@ export function ItemsTable({
               <ItemColumns />
               {groups.map(({ category, rows }, groupIndex) => {
                 const title = category || "미분류"
+                const blocks = itemBlocks(rows)
                 const closed = collapsed.includes(category)
                 const subtotal = amounts.invalidCategories.has(category)
                   ? "–"
@@ -245,7 +298,8 @@ export function ItemsTable({
                       category={category}
                       index={groupIndex}
                       last={groupIndex === groups.length - 1}
-                      count={rows.length}
+                      count={blocks.length}
+                      detailCount={rows.length}
                       disabled={disabled}
                       subtotal={subtotal}
                       collapsed={closed}
@@ -258,40 +312,50 @@ export function ItemsTable({
                       }
                       onAdd={() => addItem(category)}
                       onMove={(direction) =>
-                        commit(moveGroup(getValues(name), category, direction))
+                        commit(
+                          "구분 이동",
+                          moveGroup(getValues(name), category, direction)
+                        )
                       }
                       onAction={setAction}
                     />
                     {!closed && (
                       <>
-                        {rows.map(({ key, index, id }, i) => (
-                          <ItemRow
-                            key={key}
-                            path={`${name}.${index}`}
-                            index={index}
-                            first={i === 0}
-                            last={i === rows.length - 1}
-                            amount={amounts.itemAmounts[id] ?? null}
-                            disabled={disabled}
-                            destinations={destinations}
-                            onTransfer={(target) =>
-                              commit(
-                                moveToGroup(getValues(name), id, target),
-                                id
-                              )
-                            }
-                            onMove={(direction) => moveRow(index, direction)}
-                            onRemove={() => {
-                              const rest = getValues(name).filter(
-                                (item) => item.id !== id
-                              )
-                              commit(
-                                rest,
-                                rest[Math.min(index, rest.length - 1)]?.id
-                              )
-                            }}
-                          />
-                        ))}
+                        {blocks.map((block, i) =>
+                          block.map(({ key, index, id }, detailIndex) => (
+                            <ItemRow
+                              key={key}
+                              path={`${name}.${index}`}
+                              number={numbers[index]}
+                              detailIndex={detailIndex}
+                              detailCount={block.length}
+                              first={i === 0}
+                              last={i === blocks.length - 1}
+                              amount={amounts.itemAmounts[id] ?? null}
+                              automatic={amounts.automaticAmounts[id] ?? null}
+                              disabled={disabled}
+                              destinations={destinations}
+                              mergeable={
+                                i > 0 &&
+                                canMerge(
+                                  items[blocks[i - 1][0].index]?.name,
+                                  items[index]?.name ?? ""
+                                )
+                              }
+                              onAddDetail={() => addItem(category, id)}
+                              onNameChange={(value) => {
+                                for (const detail of block.slice(1)) {
+                                  setValue(
+                                    `${name}.${detail.index}.name`,
+                                    value,
+                                    { shouldDirty: true }
+                                  )
+                                }
+                              }}
+                              onAction={(change) => applyAction(index, change)}
+                            />
+                          ))
+                        )}
                         <TableRow className="bg-background/70 font-semibold @max-2xl:flex @max-2xl:items-center @max-2xl:justify-between">
                           <TableCell
                             colSpan={6}
@@ -314,7 +378,7 @@ export function ItemsTable({
           <div className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm text-muted-foreground">
             {addButton}
             <span>
-              구분 {groups.length}개 · 품목 {fields.length}개
+              구분 {groups.length}개 · 항목 {count}개 · 내역 {fields.length}개
             </span>
             <span className="ml-auto flex items-center gap-2 text-xs @max-2xl:hidden">
               <span

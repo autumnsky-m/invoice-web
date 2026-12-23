@@ -30,7 +30,7 @@ export function ProjectItemMenu({
   published?: boolean
   triggerRef: RefObject<HTMLButtonElement | null>
   editing?: boolean
-  onMove: () => void
+  onMove: () => Promise<boolean>
   children?: ReactNode
 }) {
   const hintId = useId()
@@ -105,8 +105,10 @@ export function ProjectItemMenu({
             : "빈 프로젝트 폴더를 이동합니다."
           : "견적 1건의 모든 안과 품목을 함께 이동합니다."}
         <span className="mt-1 block">
-          {RETENTION_DAYS}일 동안 복원할 수 있으며 이후에는 자동으로 영구
+          {RETENTION_DAYS}일 동안 복원할 수 있으며 이후 자동으로 영구
           삭제됩니다.
+          {count > 0 &&
+            " 이 브라우저에만 보관된 수정 내용은 이동할 때 지워집니다."}
         </span>
       </TrashDialog>
     </>

@@ -1,7 +1,9 @@
 import { FolderPlus } from "lucide-react"
 import { useId, useRef, useState, type RefObject } from "react"
+import { toast } from "sonner"
 
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
+import { moveProjectItem } from "@/components/sections/trash/trash-operations"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -16,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { formatDate, formatNumber } from "@/lib/format"
+import { createFolderAction } from "@/lib/quote-store/actions"
 import { normalizeProjectName } from "@/lib/quote/projects"
 import type { ProjectFolder } from "@/lib/quote/types"
 
@@ -82,7 +85,11 @@ export function ProjectFolders({
       className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-2 @3xl:grid-cols-3 @3xl:gap-4 @min-[74rem]:grid-cols-4"
     >
       {folders.map((folder) => (
-        <FolderCard key={folder.name} folder={folder} searchRef={searchRef} />
+        <FolderCard
+          key={folder.version ?? folder.name}
+          folder={folder}
+          searchRef={searchRef}
+        />
       ))}
     </ul>
   )
@@ -95,7 +102,7 @@ function FolderCard({
   folder: ProjectFolder
   searchRef: RefObject<HTMLInputElement | null>
 }) {
-  const { openProject, remove } = useQuotePreviews()
+  const { openProject } = useQuotePreviews()
   const descriptionId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const { name, quotes, latestIssueDate } = folder
@@ -138,9 +145,10 @@ function FolderCard({
         name={name}
         folder={folder}
         triggerRef={triggerRef}
-        onMove={() => {
-          remove(folder)
-          requestAnimationFrame(() => searchRef.current?.focus())
+        onMove={async () => {
+          const done = await moveProjectItem(folder)
+          if (done) requestAnimationFrame(() => searchRef.current?.focus())
+          return done
         }}
       />
     </li>
@@ -149,6 +157,7 @@ function FolderCard({
 
 export function NewFolderDialog({ folders }: { folders: ProjectFolder[] }) {
   const { openProject } = useQuotePreviews()
+  const [saving, setSaving] = useState(false)
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState("")
   const name = normalizeProjectName(value)
@@ -157,6 +166,7 @@ export function NewFolderDialog({ folders }: { folders: ProjectFolder[] }) {
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (saving) return
         if (next) setValue("")
         setOpen(next)
       }}
@@ -187,17 +197,32 @@ export function NewFolderDialog({ folders }: { folders: ProjectFolder[] }) {
         </DialogHeader>
         <form
           className="grid gap-5"
-          onSubmit={(event) => {
+          aria-busy={saving}
+          onSubmit={async (event) => {
             event.preventDefault()
-            if (!name) return
+            if (!name || saving) return
+            if (exists) {
+              setOpen(false)
+              openProject(name)
+              return
+            }
+            setSaving(true)
+            const result = await createFolderAction(name).catch(() => null)
+            setSaving(false)
+            if (!result?.ok) {
+              toast.error("폴더를 만들지 못했습니다. 다시 시도해 주세요.")
+              return
+            }
             setOpen(false)
-            openProject(name, !exists)
+            if (!result.created) toast.info("같은 이름의 기존 폴더를 엽니다.")
+            openProject(result.name)
           }}
         >
           <div className="grid gap-2">
             <Label htmlFor="folder-name">폴더명</Label>
             <Input
               id="folder-name"
+              readOnly={saving}
               value={value}
               onChange={(event) => setValue(event.target.value)}
               placeholder="행사명을 입력하세요"
@@ -217,12 +242,19 @@ export function NewFolderDialog({ folders }: { folders: ProjectFolder[] }) {
           </div>
           <DialogFooter className="flex-row justify-end">
             <DialogClose
-              render={<Button type="button" variant="outline" size="lg" />}
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={saving}
+                />
+              }
             >
               취소
             </DialogClose>
-            <Button type="submit" size="lg" disabled={!name}>
-              {exists ? "기존 폴더 열기" : "폴더 만들기"}
+            <Button type="submit" size="lg" disabled={!name || saving}>
+              {saving ? "저장 중" : exists ? "기존 폴더 열기" : "폴더 만들기"}
             </Button>
           </DialogFooter>
         </form>

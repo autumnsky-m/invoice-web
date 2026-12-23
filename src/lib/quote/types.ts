@@ -1,35 +1,21 @@
+import type { SupplierImages } from "@/lib/supplier-images"
 import type { Quote, QuoteItem, Supplier } from "@/lib/validations/quote"
 
 /** 견적 목록에 표시하는 값과 작성 화면으로 이동할 ID만 전달합니다. */
 export type QuoteListRow = Pick<
   Quote,
   "id" | "title" | "clientName" | "status" | "documentNumber" | "issueDate"
-> & { total: number; alias?: string }
+> & { total: number; alias?: string; isCopy?: boolean }
 
 export type ProjectFolder = {
   name: string
   quotes: QuoteListRow[]
   latestIssueDate: string | null
   manual: boolean
+  version?: string
 }
 
-/** 작성 중인 숫자 칸에서 빈칸과 0을 구별합니다. */
-export type QuoteFormValues = Pick<
-  Quote,
-  | "title"
-  | "clientName"
-  | "eventPeriod"
-  | "venue"
-  | "paymentTerms"
-  | "issueDate"
-  | "notice"
-  | "plans"
-> & {
-  validDays: number | null
-  managementRate: number | null
-  profitRate: number | null
-  roundingUnit: number | null
-}
+export type { QuoteFormValues } from "@/lib/validations/quote"
 
 /** 금액은 견적과 별도로 다룹니다. 단가만 표시하는 행의 금액은 null입니다. */
 export type PlanAmounts = {
@@ -46,6 +32,7 @@ type CustomerItem = Pick<
   QuoteItem,
   | "category"
   | "name"
+  | "continuesItem"
   | "description"
   | "quantity"
   | "days"
@@ -71,6 +58,7 @@ export type CustomerQuote = Pick<
   expiresOn: string
   isExpired: boolean
   supplier: Supplier
+  images?: SupplierImages
   plans: {
     name: string
     items: CustomerItem[]
@@ -78,14 +66,13 @@ export type CustomerQuote = Pick<
   }[]
 }
 
-export type SaveResult =
+export type QuoteFieldIssue = { path: string; label: string; message?: string }
+
+export type QuoteCheck =
   | { ok: true }
-  | {
-      ok: false
-      reason: "missing"
-      fields: { path: string; label: string }[]
-    }
-  | { ok: false; reason: "failed" }
+  | { ok: false; reason: "missing" | "invalid"; fields: QuoteFieldIssue[] }
+
+export type SaveResult = QuoteCheck | { ok: false; reason: "failed" }
 
 export type PublishResult = SaveResult & {
   documentNumber?: string

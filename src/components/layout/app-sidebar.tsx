@@ -19,6 +19,7 @@ import { LogoMark } from "@/components/common/logo"
 import { MemberAvatar } from "@/components/common/member-avatar"
 import { NewQuoteButton } from "@/components/layout/new-quote-button"
 import { useMemberPreview } from "@/components/providers/member-preview-provider"
+import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -126,8 +127,8 @@ export function AppSidebar() {
   const router = useRouter()
   const { isMobile, open, toggleSidebar } = useSidebar()
   const toggleLabel = open ? "사이드바 접기" : "사이드바 펼치기"
-  const isNewQuote =
-    isActivePath(pathname, "/quotes/new") || pathname.startsWith("/quotes/new~")
+  const { newDraft } = useQuotePreviews()
+  const isNewQuote = newDraft !== null && pathname === `/quotes/${newDraft.id}`
   const items = [
     {
       label: "프로젝트",
