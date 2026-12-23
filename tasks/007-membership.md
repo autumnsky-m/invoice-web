@@ -1,5 +1,7 @@
 # Task 007 확장 · 승인제 가입과 회원 관리
 
+> 2026-12-23 변경. 아래는 당시 화면 검토 기록입니다. 현재 접근 경로와 권한은 [대표 관리자 센터](008-owner-center.md)를 따릅니다.
+
 T16 완료 후 T17 전에 진행한 F001 화면 작업입니다. 구현과 자체 검증을 마쳤습니다. 디자인 최종 확인은 기존 Task 009에서 진행합니다.
 
 [로컬 화면 캡처 21장](../.playwright-mcp/T16-members-review.html) · [Google 로그인 및 계정 연결 설정](../docs/GOOGLE_AUTH_SETUP.md) · [로드맵](../docs/ROADMAP.md)
