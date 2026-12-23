@@ -1,7 +1,6 @@
 "use client"
 
 import { ArrowRight, ChevronRight, KeyRound, ShieldCheck } from "lucide-react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
@@ -36,7 +35,7 @@ const steps = {
 }
 
 function WithdrawalDialog() {
-  const { viewer, withdraw, transfer } = useMemberPreview()
+  const { viewer, withdraw, transfer: incoming } = useMemberPreview()
   const router = useRouter()
   const [step, setStep] = useState<keyof typeof steps>("info")
   const [method, setMethod] = useState<WithdrawalMethod | null>(null)
@@ -93,16 +92,16 @@ function WithdrawalDialog() {
             <dt className="font-semibold">삭제되는 정보</dt>
             <dd className="mt-1 text-muted-foreground">
               가입 이름, 표시 이름, 사진, 이메일과 이 서비스의 로그인 정보가
-              삭제됩니다. Google 계정 자체는 유지됩니다.
+              즉시 삭제됩니다. Google 계정 자체는 유지됩니다. 30일 후에는 회원
+              목록에 남은 익명 탈퇴 정보도 영구 삭제됩니다.
             </dd>
           </div>
           <div>
             <dt className="font-semibold">유지되는 회사 자료</dt>
             <dd className="mt-1 text-muted-foreground">
               프로젝트, 견적서와 공유 링크는 유지됩니다. 작성자와 처리 이력에는
-              ‘탈퇴한 회원’으로 표시됩니다.
-              {transfer?.status === "pending" &&
-                transfer.toId === viewer.id &&
+              개인정보 없이 익명으로 표시됩니다.
+              {incoming?.status === "pending" &&
                 " 받은 대표 관리자 이관 요청은 자동으로 취소됩니다."}
             </dd>
           </div>
@@ -204,10 +203,10 @@ function WithdrawalDialog() {
 }
 
 export function WithdrawalSection() {
-  const { viewer, members } = useMemberPreview()
+  const { viewer, members, otherOwner } = useMemberPreview()
   const [open, setOpen] = useState(false)
   if (viewer.status !== "approved") return null
-  const allowed = canWithdraw(viewer, members)
+  const allowed = canWithdraw(viewer, members, otherOwner)
 
   return (
     <section
@@ -226,12 +225,6 @@ export function WithdrawalSection() {
             <>
               대표 관리자는 다른 관리자에게 권한을 이관한 후 탈퇴할 수 있습니다.
               상대방이 요청을 수락하면 이관이 완료됩니다.
-              <Link
-                className="mt-2 block w-fit font-semibold text-primary hover:underline"
-                href="/admin/users"
-              >
-                회원 관리로 이동
-              </Link>
             </>
           ) : allowed ? (
             "탈퇴하면 개인 정보와 로그인 수단이 삭제되며 회사 견적은 유지됩니다."

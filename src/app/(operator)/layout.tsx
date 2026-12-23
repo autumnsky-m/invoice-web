@@ -6,10 +6,10 @@ import { MemberPreviewProvider } from "@/components/providers/member-preview-pro
 import { QuotePreviewProvider } from "@/components/providers/quote-preview-provider"
 import { SupplierProvider } from "@/components/providers/supplier-provider"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import { getPreviewAccount, getPreviewDirectory } from "@/lib/mock/members"
+import { getPreviewState, personalPreview } from "@/lib/mock/preview-access"
 
 export default async function OperatorLayout({ children }: LayoutProps<"/">) {
-  const account = getPreviewAccount()
+  const { viewer, directory } = await getPreviewState()
   const cookieStore = await cookies()
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false"
 
@@ -24,8 +24,9 @@ export default async function OperatorLayout({ children }: LayoutProps<"/">) {
       }
     >
       <MemberPreviewProvider
-        viewerId={account.id}
-        initial={getPreviewDirectory(account)}
+        key={viewer.id}
+        viewerId={viewer.id}
+        {...personalPreview(viewer, directory)}
       >
         <QuotePreviewProvider>
           <AppSidebar />

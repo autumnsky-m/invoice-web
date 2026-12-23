@@ -35,28 +35,28 @@ const actions = {
     label: actionLabels.promote,
     title: "관리자로 지정할까요?",
     description:
-      "이 회원이 가입 신청을 검토하고 일반 회원의 이용 상태를 관리할 수 있게 됩니다.",
+      "이 회원은 대표 관리자 이관 요청을 받을 수 있습니다. 회원 관리와 관리자 센터 접근은 대표 관리자만 가능합니다.",
     success: "관리자로 지정했습니다.",
   },
   demote: {
     label: actionLabels.demote,
     title: "관리자 권한을 해제할까요?",
     description:
-      "일반 회원으로 변경되어 회원 관리 권한이 사라집니다. 기존 견적 업무는 계속할 수 있습니다.",
+      "일반 회원으로 변경되어 대표 관리자 이관을 받을 수 없습니다. 기존 견적 업무는 계속할 수 있습니다.",
     success: "관리자 권한을 해제했습니다.",
   },
   requestTransfer: {
     label: "이관 요청",
     title: "대표 관리자 이관을 요청할까요?",
     description:
-      "상대방이 7일 안에 수락해야 이관됩니다. 수락 전까지 대표 관리자 권한을 유지하며, 이관 후에는 관리자로 남습니다.",
+      "상대방이 7일 안에 수락해야 이관됩니다. 수락 전까지 대표 관리자 권한을 유지하며, 이관 후에는 관리자로 남아 관리자 센터에 접근할 수 없습니다.",
     success: "대표 관리자 이관을 요청했습니다.",
   },
   accept: {
     label: "이관 수락",
     title: "대표 관리자 이관을 수락할까요?",
     description:
-      "수락하면 내 계정이 대표 관리자가 되어 관리자를 지정하거나 해제할 수 있습니다. 기존 대표 관리자는 관리자로 남습니다.",
+      "수락하면 회원과 권한 관리를 맡게 됩니다. 기존 대표 관리자는 관리자 센터에 더 이상 접근할 수 없습니다.",
     success: "대표 관리자 이관을 완료했습니다.",
   },
   reject: {
@@ -101,6 +101,7 @@ export function RoleDialog({
   const heading = useRef<HTMLHeadingElement>(null)
   const [method, setMethod] = useState<WithdrawalMethod | null>(null)
   const failed = useBoolean()
+  const [submitting, setSubmitting] = useState(false)
   const { action } = command
   const copy = actions[action]
   const id = targetId(command, transfer, viewer.id)
@@ -112,11 +113,18 @@ export function RoleDialog({
     transfer.status === "expired"
   const verify = action !== "reject" && action !== "cancel"
   const chooseMethod = verify && !method
+  const receiving = action === "accept" || action === "reject"
   const unavailable =
     failed.value ||
-    !member ||
+    (receiving
+      ? !pending ||
+        transfer.toId !== viewer.id ||
+        transfer.id !== command.transferId ||
+        viewer.role !== "admin"
+      : !member) ||
     ("memberId" in command &&
-      !availableActions(member, viewer, pending).includes(command.action)) ||
+      (!member ||
+        !availableActions(member, viewer, pending).includes(command.action))) ||
     (verify && !viewer.hasPassword && !viewer.googleEmail) ||
     (method && !canVerify(viewer, method))
 
@@ -125,15 +133,20 @@ export function RoleDialog({
     heading.current?.focus()
   }
 
-  function confirm() {
-    if (unavailable || chooseMethod) return
-    if (!changeRole(command, method)) {
+  async function confirm() {
+    if (unavailable || chooseMethod || submitting) return
+    setSubmitting(true)
+    const success = await changeRole(command, method).catch(() => false)
+    setSubmitting(false)
+    if (!success) {
       failed.setTrue()
       heading.current?.focus()
       return
     }
     toast.success(copy.success, {
-      description: "이 탭의 미리보기에만 반영됩니다.",
+      description: receiving
+        ? "로컬 개발 환경의 이관 예시에만 반영됩니다."
+        : "이 탭의 미리보기에만 반영됩니다.",
       duration: 2000,
     })
     onClose(true)
@@ -143,7 +156,7 @@ export function RoleDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open && !submitting) onClose()
       }}
     >
       <DialogContent
@@ -172,36 +185,44 @@ export function RoleDialog({
           </DialogTitle>
           <DialogDescription className="leading-6 break-keep">
             {unavailable
-              ? "변경 사항이 적용되지 않았습니다. 회원 관리에서 현재 권한과 이관 요청 상태를 확인해 주세요."
+              ? "변경 사항이 적용되지 않았습니다. 현재 권한과 이관 요청 상태를 확인해 주세요."
               : copy.description}
           </DialogDescription>
         </DialogHeader>
-        {!unavailable && member && (
+        {!unavailable && (
           <>
-            <div className="flex items-center gap-3 rounded-xl bg-muted/70 p-3">
-              <MemberAvatar
-                name={member.name}
-                photo={member.photo}
-                className="size-10"
-              />
-              <div className="min-w-0 space-y-0.5 wrap-anywhere">
-                <p className="font-semibold">
-                  {member.name}
-                  <span className="ml-2 text-xs font-medium text-muted-foreground">
-                    {roleLabels[member.role]}
-                  </span>
-                </p>
-                <p className="text-[13px] text-muted-foreground">
-                  {member.email}
-                </p>
+            {member && (
+              <div className="flex items-center gap-3 rounded-xl bg-muted/70 p-3">
+                <MemberAvatar
+                  name={member.name}
+                  photo={member.photo}
+                  className="size-10"
+                />
+                <div className="min-w-0 space-y-0.5 wrap-anywhere">
+                  <p className="font-semibold">
+                    {member.name}
+                    <span className="ml-2 text-xs font-medium text-muted-foreground">
+                      {roleLabels[member.role]}
+                    </span>
+                  </p>
+                  <p className="text-[13px] text-muted-foreground">
+                    {member.email}
+                  </p>
+                </div>
               </div>
-            </div>
-            {action === "demote" && pending && transfer.toId === member.id && (
-              <p className="flex items-start gap-2 rounded-xl bg-warning p-3 text-sm leading-5 break-keep text-warning-foreground">
-                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                이 회원에게 보낸 대표 관리자 이관 요청도 자동으로 취소됩니다.
-              </p>
             )}
+            {member &&
+              action === "demote" &&
+              pending &&
+              transfer.toId === member.id && (
+                <p className="flex items-start gap-2 rounded-xl bg-warning p-3 text-sm leading-5 break-keep text-warning-foreground">
+                  <TriangleAlert
+                    aria-hidden
+                    className="mt-0.5 size-4 shrink-0"
+                  />
+                  이 회원에게 보낸 대표 관리자 이관 요청도 자동으로 취소됩니다.
+                </p>
+              )}
             {chooseMethod && (
               <div className="grid min-w-0 gap-2">
                 <p className="font-medium break-keep">
@@ -267,7 +288,14 @@ export function RoleDialog({
         )}
         <DialogFooter className="mx-0 mb-0 flex-row flex-wrap justify-end bg-transparent p-0 pt-4">
           <DialogClose
-            render={<Button type="button" size="lg" variant="outline" />}
+            render={
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                disabled={submitting}
+              />
+            }
           >
             {unavailable ? "닫기" : action === "cancel" ? "돌아가기" : "취소"}
           </DialogClose>
@@ -280,9 +308,10 @@ export function RoleDialog({
                   ? "destructive"
                   : "default"
               }
+              disabled={submitting}
               onClick={confirm}
             >
-              {copy.label}
+              {submitting ? "처리 중…" : copy.label}
             </Button>
           )}
         </DialogFooter>

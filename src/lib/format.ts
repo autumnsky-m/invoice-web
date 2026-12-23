@@ -31,6 +31,14 @@ const koreaDateTime = new Intl.DateTimeFormat("ko-KR", {
   hourCycle: "h23",
 })
 
+/** 작성일과 발행일에 사용하는 한국 달력 날짜를 YYYY-MM-DD로 반환합니다. */
+export function koreaDate(value: Date) {
+  const parts = koreaDateTime.formatToParts(value)
+  const part = (type: "year" | "month" | "day") =>
+    parts.find((entry) => entry.type === type)?.value
+  return `${part("year")}-${part("month")}-${part("day")}`
+}
+
 /** 절대 시각을 서버와 브라우저에서 동일한 한국 시간으로 표시합니다. */
 export function formatKoreaDateTime(date: DateInput) {
   return koreaDateTime.format(toDate(date))

@@ -18,7 +18,8 @@ const notices = {
   rejected: {
     title: "가입 신청이 거절되었습니다",
     description: "현재 계정으로는 회사 견적을 열 수 없습니다.",
-    detail: "가입 정보 확인이 필요하면 회사 관리자에게 문의해 주세요.",
+    detail:
+      "신청 정보는 거절 후 30일이 지나면 영구 삭제됩니다. 그 전에 대표 관리자가 직접 삭제할 수도 있습니다.",
     icon: MailX,
   },
   suspended: {

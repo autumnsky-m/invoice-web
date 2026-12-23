@@ -18,6 +18,7 @@ const reviewLabels = {
   reject: "거절",
   suspend: "이용 중지",
   reactivate: "재활성화",
+  remove: "회원 삭제",
 } as const
 
 const roleActionLabels = {
@@ -27,10 +28,17 @@ const roleActionLabels = {
 } as const
 export type RoleAction = keyof typeof roleActionLabels
 export type ReviewAction = keyof typeof reviewLabels
-export const actionLabels = { ...reviewLabels, ...roleActionLabels }
+export type DirectoryAction = ReviewAction | "purge"
+export const actionLabels = {
+  ...reviewLabels,
+  ...roleActionLabels,
+  purge: "영구 삭제",
+}
 export const eventLabels = {
   ...actionLabels,
   withdraw: "회원 탈퇴",
+  purge: "거절 신청 영구 삭제",
+  autoPurge: "자동 영구 삭제",
   accepted: "대표 관리자 이관 수락",
   rejected: "대표 관리자 이관 거절",
   cancelled: "대표 관리자 이관 취소",
@@ -53,7 +61,8 @@ export type Member = {
   requestedAt: string
   history: {
     action: keyof typeof eventLabels
-    byId: string | null
+    // 자동 처리는 null, 영구 삭제된 처리자는 식별자를 남기지 않습니다.
+    byId?: string | null
     at: string
     fromRole?: MemberRole
     toRole?: MemberRole
@@ -65,7 +74,7 @@ const transitions: Record<MemberStatus, ReviewAction[]> = {
   pending: ["approve", "reject"],
   approved: ["suspend"],
   rejected: [],
-  suspended: ["reactivate"],
+  suspended: ["reactivate", "remove"],
   withdrawn: [],
 }
 const target: Record<ReviewAction, MemberStatus> = {
@@ -73,13 +82,11 @@ const target: Record<ReviewAction, MemberStatus> = {
   reject: "rejected",
   suspend: "suspended",
   reactivate: "approved",
+  remove: "withdrawn",
 }
 
 export function canManageMembers(member: Member) {
-  return (
-    (member.role === "owner" || member.role === "admin") &&
-    member.status === "approved"
-  )
+  return member.role === "owner" && member.status === "approved"
 }
 
 export function availableActions(
@@ -88,12 +95,13 @@ export function availableActions(
   transferPending = false
 ): MemberAction[] {
   if (!canManageMembers(viewer) || viewer.id === member.id) return []
-  if (viewer.role === "owner" && member.status === "approved") {
+  if (member.status === "approved") {
     if (member.role === "admin")
       return transferPending ? ["demote"] : ["requestTransfer", "demote"]
     if (member.role === "member") return ["promote", "suspend"]
   }
-  return member.role === "member" ? transitions[member.status] : []
+  if (member.role !== "member") return []
+  return member.status === "rejected" ? ["purge"] : transitions[member.status]
 }
 
 export function reviewMember(
@@ -109,6 +117,8 @@ export function reviewMember(
     !transitions[member.status].includes(action)
   )
     return member
+  if (action === "remove")
+    return anonymize(member, { action, byId: actor.id, at })
   return {
     ...member,
     status: target[action],
@@ -155,17 +165,26 @@ export function updateProfile(member: Member, changes: ProfileChanges): Member {
   return { ...member, name, photo: changes.photo }
 }
 
-export function getActorName(members: Member[], byId: string | null) {
+export function getActorName(
+  members: Member[],
+  byId: string | null | undefined
+) {
+  if (byId === undefined) return withdrawnName
   if (byId === null) return "자동 처리"
   const actor = members.find((member) => member.id === byId)
   if (!actor) return "확인할 수 없는 회원"
   return actor.status === "withdrawn" ? withdrawnName : actor.name
 }
 
-export function canWithdraw(member: Member, members: Member[]) {
+export function canWithdraw(
+  member: Member,
+  members: Member[],
+  otherOwner = false
+) {
   if (member.status !== "approved" || member.role === "owner") return false
   return (
     member.role === "member" ||
+    otherOwner ||
     members.some(
       (other) =>
         other.id !== member.id &&
@@ -188,12 +207,21 @@ export function withdrawMember(
   members: Member[],
   method: WithdrawalMethod | null,
   consent: boolean,
-  at: string
+  at: string,
+  otherOwner = false
 ): Member {
-  if (!canWithdraw(member, members) || !consent || !canVerify(member, method))
+  if (
+    !canWithdraw(member, members, otherOwner) ||
+    !consent ||
+    !canVerify(member, method)
+  )
     return member
 
-  // 견적과 처리 이력에 남는 회원 ID는 유지하고 계정 식별 정보는 모두 제거합니다.
+  return anonymize(member, { action: "withdraw", byId: member.id, at })
+}
+
+// 본인 탈퇴와 이용 중지 회원 삭제는 같은 범위의 개인정보를 지웁니다.
+function anonymize(member: Member, event: Member["history"][number]): Member {
   return {
     id: member.id,
     role: "member",
@@ -205,6 +233,6 @@ export function withdrawMember(
     googleEmail: null,
     hasPassword: false,
     requestedAt: member.requestedAt,
-    history: [{ action: "withdraw", byId: member.id, at }, ...member.history],
+    history: [event, ...member.history],
   }
 }

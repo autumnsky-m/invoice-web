@@ -7,6 +7,7 @@ import {
   formatNumber,
   formatPercent,
   formatRelative,
+  koreaDate,
 } from "./format"
 
 describe("formatDate", () => {
@@ -21,6 +22,11 @@ describe("formatDate", () => {
   it("Date 객체도 받는다", () => {
     expect(formatDate(new Date(2026, 0, 5))).toBe("2026년 1월 5일")
   })
+})
+
+it("한국 자정에 작성일의 연도와 날짜를 바꾼다", () => {
+  expect(koreaDate(new Date("2026-12-31T14:59:59.999Z"))).toBe("2026-12-31")
+  expect(koreaDate(new Date("2026-12-31T15:00:00.000Z"))).toBe("2027-01-01")
 })
 
 it("이관 시각을 한국 시간으로 표시하고 날짜가 넘어가면 자정부터 표시한다", () => {

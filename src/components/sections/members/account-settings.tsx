@@ -22,6 +22,7 @@ import {
 import { canDisconnectGoogle, roleLabels, statusLabels } from "@/lib/members"
 import { cn } from "@/lib/utils"
 
+import { IncomingTransfer } from "./incoming-transfer"
 import { ProfileDialog } from "./profile-dialog"
 import { WithdrawalSection } from "./withdrawal-section"
 
@@ -151,6 +152,7 @@ export function AccountSettings({ exampleEmail }: { exampleEmail: string }) {
           </div>
         </section>
         <div className="grid min-w-0 gap-5">
+          <IncomingTransfer />
           <section
             aria-labelledby="login-methods"
             className="min-w-0 rounded-2xl border bg-card px-5 py-6 shadow-xs sm:p-7"

@@ -73,7 +73,11 @@ export function TransferNotice({
             {sender ? "받는 사람" : "보낸 사람"}
           </span>
           <span className="font-semibold">
-            {getActorName(members, partnerId)}
+            {sender
+              ? getActorName(members, partnerId)
+              : status === "accepted"
+                ? "이전 대표 관리자"
+                : "대표 관리자"}
           </span>
           {pending && partner?.email && (
             <span className="ml-2 text-[13px] text-muted-foreground">

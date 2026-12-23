@@ -53,19 +53,22 @@ describe("회원 관리 권한", () => {
       manager,
     ])
   })
-  it("대표 관리자만 권한을 바꾸고 두 관리자 모두 일반 회원의 상태를 처리한다", () => {
+  it("대표 관리자만 권한과 회원 상태를 변경한다", () => {
     expect(availableActions(member, owner)).toEqual(["promote", "suspend"])
     expect(availableActions(manager, owner)).toEqual([
       "requestTransfer",
       "demote",
     ])
     expect(availableActions(manager, owner, true)).toEqual(["demote"])
-    expect(availableActions(member, manager)).toEqual(["suspend"])
+    expect(availableActions(member, manager)).toEqual([])
+    expect(availableActions(pending, manager)).toEqual([])
+    expect(availableActions(pending, owner)).toEqual(["approve", "reject"])
+    expect(reviewMember(owner, pending, "approve", at).status).toBe("approved")
+    expect(reviewMember(manager, pending, "approve", at)).toBe(pending)
+    expect(reviewMember(manager, pending, "reject", at)).toBe(pending)
+    expect(reviewMember(manager, member, "suspend", at)).toBe(member)
+    expect(reviewMember(manager, suspended, "reactivate", at)).toBe(suspended)
     for (const actor of [owner, manager]) {
-      expect(availableActions(pending, actor)).toEqual(["approve", "reject"])
-      expect(reviewMember(actor, pending, "approve", at).status).toBe(
-        "approved"
-      )
       for (const target of [owner, manager])
         expect(reviewMember(actor, target, "suspend", at)).toBe(target)
     }
@@ -180,6 +183,10 @@ describe("대표 관리자 이관", () => {
     const newOwner = members.find((m) => m.id === manager.id)!
     const previous = members[0]
     expect(previous.role).toBe("admin")
+    expect(reviewMember(previous, pending, "approve", at)).toBe(pending)
+    expect(reviewMember(newOwner, pending, "approve", at).status).toBe(
+      "approved"
+    )
     for (const m of [previous, newOwner]) {
       expect(m.history[0]).toMatchObject({
         action: "accepted",

@@ -1,5 +1,6 @@
+import "server-only"
 import { applyRoleCommand, type MemberDirectoryState } from "@/lib/ownership"
-import { canManageMembers, withdrawnName, type Member } from "@/lib/members"
+import { withdrawnName, type Member } from "@/lib/members"
 
 // 화면 검토 전용입니다. 인증 연동 시 서버가 확인한 세션과 회원 정보로 교체합니다.
 export const previewMembers: Member[] = [
@@ -137,22 +138,25 @@ export const previewMembers: Member[] = [
   },
 ]
 
-export function getPreviewAccount() {
-  const id = process.env.ACCOUNT_PREVIEW_MEMBER ?? "admin"
-  return (
-    previewMembers.find(
-      (member) =>
-        member.id === (id === "former-owner" ? "admin" : id) &&
-        member.status === "approved"
-    ) ?? previewMembers[1]
+export function selectedPreviewAccount() {
+  const id =
+    process.env.NODE_ENV === "production"
+      ? "member"
+      : (process.env.ACCOUNT_PREVIEW_MEMBER ?? "admin")
+  return previewMembers.find(
+    (member) => member.id === (id === "former-owner" ? "admin" : id)
   )
+}
+
+export function getPreviewAccount() {
+  const account = selectedPreviewAccount()
+  return account?.status === "approved" ? account : previewMembers[1]
 }
 
 export const previewGoogleEmail = "jiwon.work@example.com"
 
 // 수신자와 이관 완료 후 기존 대표의 화면을 각각 독립적인 예시로 제공합니다.
-export function getPreviewDirectory(account: Member): MemberDirectoryState {
-  if (!canManageMembers(account)) return { members: [account], transfer: null }
+export function createPreviewDirectory(account: Member): MemberDirectoryState {
   const initial = { members: previewMembers, transfer: null }
   const completed = process.env.ACCOUNT_PREVIEW_MEMBER === "former-owner"
   if (account.id !== "manager" && !completed) return initial

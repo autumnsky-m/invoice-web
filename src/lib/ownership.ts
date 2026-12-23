@@ -24,6 +24,7 @@ export type RoleCommand =
   | { action: TransferAction; transferId: string }
 
 export type MemberDirectoryState = {
+  removedHistory?: Member["history"]
   members: Member[]
   transfer: OwnershipTransfer | null
 }
@@ -50,7 +51,7 @@ function record(
 
 // 한 번의 상태 변경으로 요청 양쪽의 이력과 역할을 함께 갱신합니다.
 function saveTransfer(
-  members: Member[],
+  state: MemberDirectoryState,
   transfer: OwnershipTransfer,
   byId: string | null
 ): MemberDirectoryState {
@@ -62,8 +63,9 @@ function saveTransfer(
     transferId: transfer.id,
   }
   return {
+    ...state,
     transfer,
-    members: members.map((member) => {
+    members: state.members.map((member) => {
       if (member.id !== toId && member.id !== fromId) return member
       if (status !== "accepted") return record(member, entry)
       return record(member, entry, member.id === toId ? "owner" : "admin")
@@ -73,7 +75,7 @@ function saveTransfer(
 
 function eligible(members: Member[], id: string, role: MemberRole) {
   return members.some(
-    (m) => m.id === id && m.role === role && canManageMembers(m)
+    (m) => m.id === id && m.role === role && m.status === "approved"
   )
 }
 
@@ -86,7 +88,7 @@ export function reconcileTransfer(
   if (!transfer || transfer.status !== "pending") return state
   if (Date.parse(at) >= Date.parse(transfer.expiresAt))
     return saveTransfer(
-      members,
+      state,
       { ...transfer, status: "expired", resolvedAt: transfer.expiresAt },
       null
     )
@@ -95,7 +97,7 @@ export function reconcileTransfer(
     !eligible(members, transfer.toId, "admin")
   )
     return saveTransfer(
-      members,
+      state,
       { ...transfer, status: "cancelled", resolvedAt: at },
       null
     )
@@ -123,12 +125,12 @@ function execute(
 ): MemberDirectoryState {
   const { members, transfer } = state
   const actor = members.find((m) => m.id === viewerId)
-  if (!actor || !canManageMembers(actor)) return state
+  if (!actor || actor.status !== "approved") return state
 
   if ("memberId" in command) {
     const target = members.find((m) => m.id === command.memberId)
     if (
-      actor.role !== "owner" ||
+      !canManageMembers(actor) ||
       !target ||
       !canVerify(actor, method) ||
       !availableActions(target, actor, transfer?.status === "pending").includes(
@@ -139,7 +141,7 @@ function execute(
 
     if (command.action === "requestTransfer") {
       return saveTransfer(
-        members,
+        state,
         {
           id: crypto.randomUUID(),
           fromId: actor.id,
@@ -161,7 +163,7 @@ function execute(
     )
     return reconcileTransfer(
       {
-        transfer,
+        ...state,
         members: members.map((member) =>
           member.id === target.id ? updated : member
         ),
@@ -177,9 +179,9 @@ function execute(
   )
     return state
   if (command.action === "cancel") {
-    if (actor.id !== transfer.fromId) return state
+    if (!canManageMembers(actor) || actor.id !== transfer.fromId) return state
   } else {
-    if (actor.id !== transfer.toId) return state
+    if (actor.role !== "admin" || actor.id !== transfer.toId) return state
     if (command.action === "accept" && !canVerify(actor, method)) return state
   }
   const statuses = {
@@ -188,7 +190,7 @@ function execute(
     reject: "rejected",
   } as const
   return saveTransfer(
-    members,
+    state,
     {
       ...transfer,
       status: statuses[command.action],

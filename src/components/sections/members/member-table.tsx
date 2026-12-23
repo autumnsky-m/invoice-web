@@ -1,18 +1,9 @@
-import {
-  ChevronDown,
-  Crown,
-  Ellipsis,
-  Mail,
-  ShieldCheck,
-  ShieldMinus,
-  ShieldPlus,
-  UserRoundCheck,
-  UserRoundX,
-} from "lucide-react"
-import { useRef } from "react"
+import { ChevronDown, Ellipsis, Mail, UserRoundX } from "lucide-react"
+import { useEffect, useRef } from "react"
 
 import { GoogleMark } from "@/components/common/google-mark"
 import { MemberAvatar } from "@/components/common/member-avatar"
+import { useMemberPreview } from "@/components/providers/member-preview-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -29,7 +20,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatDate, formatKoreaDateTime } from "@/lib/format"
+import { formatDate, formatKoreaDateTime, koreaDate } from "@/lib/format"
+import { removalSchedule } from "@/lib/member-retention"
 import {
   actionLabels,
   availableActions,
@@ -39,11 +31,14 @@ import {
   statusLabels,
   type Member,
   type MemberAction,
-  type MemberRole,
 } from "@/lib/members"
 import { cn } from "@/lib/utils"
 
+import { MemberRoleBadge } from "./member-role-badge"
+import { MemberText } from "./member-text"
+
 interface MemberTableProps {
+  rolesOnly: boolean
   members: Member[]
   allMembers: Member[]
   viewer: Member
@@ -59,51 +54,87 @@ const statusStyles = {
   withdrawn: "bg-secondary text-muted-foreground",
 }
 
-const roleStyles: Record<MemberRole, string> = {
-  owner: "bg-primary text-primary-foreground",
-  admin: "bg-accent text-accent-foreground",
-  member: "bg-muted text-muted-foreground",
-}
-
-const menuIcons = {
-  promote: ShieldPlus,
-  demote: ShieldMinus,
-  requestTransfer: Crown,
-  suspend: UserRoundX,
-  reactivate: UserRoundCheck,
+function MemberDates({ member }: { member: Member }) {
+  const { now } = useMemberPreview()
+  const schedule = removalSchedule(member, now)
+  if (!schedule)
+    return member.status === "withdrawn" ? null : (
+      <div className="@max-4xl:grid @max-4xl:grid-cols-[5.5rem_minmax(0,1fr)]">
+        <span
+          aria-hidden="true"
+          className="text-[13px] text-muted-foreground @4xl:hidden"
+        >
+          신청일
+        </span>
+        <time dateTime={member.requestedAt} className="tabular-nums">
+          {formatDate(member.requestedAt, "yyyy. MM. dd.")}
+        </time>
+      </div>
+    )
+  const { start, deadline, days } = schedule
+  return (
+    <div className="space-y-1 text-[13px] tabular-nums">
+      <div className="flex flex-wrap items-center gap-x-2 @4xl:justify-center">
+        <span>
+          {statusLabels[member.status]}{" "}
+          <time
+            dateTime={new Date(start).toISOString()}
+            title={formatKoreaDateTime(start)}
+          >
+            {formatDate(koreaDate(new Date(start)), "yyyy.MM.dd")}
+          </time>
+        </span>
+        <span
+          className={cn(
+            "rounded-md px-1.5 py-0.5 text-xs font-semibold",
+            days <= 7
+              ? "bg-destructive/10 text-destructive"
+              : "bg-muted text-muted-foreground"
+          )}
+        >
+          {days}일 남음
+        </span>
+      </div>
+      <p className="text-muted-foreground">
+        영구 삭제 예정{" "}
+        <time
+          dateTime={new Date(deadline).toISOString()}
+          title={formatKoreaDateTime(deadline)}
+        >
+          {formatDate(koreaDate(new Date(deadline)), "yyyy.MM.dd")}
+        </time>
+      </p>
+    </div>
+  )
 }
 
 function MemberProfile({ member }: { member: Member }) {
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1">
+    <div className="grid max-w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 text-left @max-xs:gap-x-1.5 @4xl:mx-auto @4xl:w-max @4xl:min-w-[min(100%,13.5rem)]">
       <MemberAvatar
         name={member.name}
         photo={member.photo}
         className="size-9 @4xl:row-span-2 @4xl:size-10 @4xl:text-base"
       />
-      <div className="space-y-0.5 wrap-anywhere">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="text-[15px] font-semibold break-keep">
-            <span className="sr-only">표시 이름 </span>
-            {member.name}
-          </span>
-          <Badge
-            className={cn("h-5 rounded-md px-1.5", roleStyles[member.role])}
-          >
-            {member.role === "owner" && <Crown aria-hidden="true" />}
-            {member.role === "admin" && <ShieldCheck aria-hidden="true" />}
-            {roleLabels[member.role]}
-          </Badge>
+      <div className="min-w-0 space-y-0.5">
+        <div className="flex items-center gap-2 @max-xs:gap-1">
+          <MemberText
+            label="표시 이름"
+            value={member.name}
+            className="text-[15px] font-semibold"
+          />
+          <MemberRoleBadge role={member.role} />
         </div>
-        <p className="text-xs text-muted-foreground">
-          <span className="mr-1.5 font-medium">가입 이름</span>
-          {member.signupName}
-        </p>
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="shrink-0 font-medium">가입 이름</span>
+          <MemberText value={member.signupName} />
+        </div>
       </div>
-      <p className="text-[13px] wrap-anywhere text-muted-foreground @max-4xl:col-span-full">
-        <span className="sr-only">가입 이메일 </span>
-        {member.email}
-      </p>
+      <MemberText
+        label="가입 이메일"
+        value={member.email}
+        className="text-[13px] text-muted-foreground @max-4xl:col-span-full"
+      />
     </div>
   )
 }
@@ -111,7 +142,7 @@ function MemberProfile({ member }: { member: Member }) {
 function LoginMethods({ member }: { member: Member }) {
   return (
     <div className="min-w-0 space-y-1">
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 @4xl:justify-center">
         {member.hasPassword && (
           <span className="inline-flex items-center gap-1.5">
             <Mail aria-hidden="true" className="size-4 text-muted-foreground" />
@@ -127,10 +158,11 @@ function LoginMethods({ member }: { member: Member }) {
         {!member.hasPassword && !member.googleEmail && "미연결"}
       </div>
       {member.googleEmail && member.googleEmail !== member.email && (
-        <p className="text-[13px] wrap-anywhere text-muted-foreground">
-          <span className="sr-only">연결된 Google 계정 </span>
-          {member.googleEmail}
-        </p>
+        <MemberText
+          label="연결된 Google 계정"
+          value={member.googleEmail}
+          className="text-[13px] text-muted-foreground"
+        />
       )}
     </div>
   )
@@ -147,7 +179,7 @@ function MemberHistory({
 
   return (
     <details className="group/history mt-1">
-      <summary className="flex min-h-6 w-fit cursor-pointer list-none items-center gap-1 rounded text-[13px] font-medium text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none @max-4xl:min-h-9 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-6 w-fit cursor-pointer list-none items-center gap-1 rounded text-[13px] font-medium text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none @max-4xl:min-h-9 @4xl:mx-auto [&::-webkit-details-marker]:hidden">
         <span className="sr-only">
           {member.status === "withdrawn" ? "탈퇴한 회원" : member.name}{" "}
         </span>
@@ -157,7 +189,7 @@ function MemberHistory({
           className="size-3.5 group-open/history:rotate-180"
         />
       </summary>
-      <ol className="my-2 space-y-3 border-l-2 pl-3 text-[13px] wrap-anywhere">
+      <ol className="my-2 space-y-3 border-l-2 pl-3 text-left text-[13px] wrap-anywhere @4xl:mx-auto @4xl:w-fit @4xl:max-w-full @4xl:min-w-28">
         {member.history.map(({ action, byId, at, fromRole, toRole }, index) => (
           <li key={index}>
             <p className="font-medium">{eventLabels[action]}</p>
@@ -188,9 +220,13 @@ function MemberHistory({
 function MemberControls({
   member,
   viewer,
+  rolesOnly,
   transferPending,
   onAction,
-}: Pick<MemberTableProps, "viewer" | "transferPending" | "onAction"> & {
+}: Pick<
+  MemberTableProps,
+  "rolesOnly" | "viewer" | "transferPending" | "onAction"
+> & {
   member: Member
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -203,31 +239,57 @@ function MemberControls({
     )
   }
 
-  const actions = availableActions(member, viewer, transferPending)
+  const actions = availableActions(member, viewer, transferPending).filter(
+    (action) =>
+      rolesOnly ===
+      (action === "promote" ||
+        action === "demote" ||
+        action === "requestTransfer")
+  )
   if (!actions.length) return null
 
-  const buttons = actions.filter(
-    (action) => action === "approve" || action === "reject"
-  )
-  const menu = actions.filter(
-    (action) => action !== "approve" && action !== "reject"
-  )
+  if (rolesOnly)
+    return (
+      <div className="flex justify-end gap-2 @4xl:justify-center">
+        {actions.map((action) => (
+          <Button
+            key={action}
+            variant={action === "demote" ? "ghost" : "outline"}
+            aria-label={member.name + " " + actionLabels[action]}
+            size="sm"
+            className="h-9 px-2.5"
+            onClick={(event) => onAction(member, action, event.currentTarget)}
+          >
+            {action === "requestTransfer"
+              ? "이관 요청"
+              : action === "demote"
+                ? "해제"
+                : actionLabels[action]}
+          </Button>
+        ))}
+      </div>
+    )
 
+  const buttons = actions.filter((action) => action !== "suspend")
   return (
-    <div className="flex flex-wrap justify-end gap-2">
+    <div className="flex justify-end gap-2 @4xl:justify-center">
       {buttons.map((action) => (
         <Button
           key={action}
           type="button"
           variant={action === "approve" ? "default" : "outline"}
           aria-label={`${member.name} ${actionLabels[action]}`}
-          className="px-3 @max-4xl:h-10 @max-4xl:flex-1"
+          className={cn(
+            "px-2.5 @max-4xl:h-10 @max-4xl:flex-1",
+            (action === "remove" || action === "purge") &&
+              "border-destructive/25 text-destructive hover:bg-destructive/5 hover:text-destructive"
+          )}
           onClick={(event) => onAction(member, action, event.currentTarget)}
         >
-          {actionLabels[action]}
+          {action === "remove" ? "삭제" : actionLabels[action]}
         </Button>
       ))}
-      {menu.length > 0 && (
+      {actions.includes("suspend") && (
         <DropdownMenu
           onOpenChange={(_, details) => {
             // 메뉴만 취소하면 트리거로, 항목을 선택하면 확인창으로 포커스를 넘깁니다.
@@ -253,23 +315,17 @@ function MemberControls({
             className="w-52"
             finalFocus={() => returnFocus.current}
           >
-            {menu.map((action) => {
-              const Icon = menuIcons[action]
-              return (
-                <DropdownMenuItem
-                  key={action}
-                  variant={action === "suspend" ? "destructive" : "default"}
-                  className="min-h-10 gap-2.5 px-2.5"
-                  onClick={() => {
-                    if (triggerRef.current)
-                      onAction(member, action, triggerRef.current)
-                  }}
-                >
-                  <Icon aria-hidden="true" />
-                  {actionLabels[action]}
-                </DropdownMenuItem>
-              )
-            })}
+            <DropdownMenuItem
+              variant="destructive"
+              className="min-h-10 gap-2.5 px-2.5"
+              onClick={() => {
+                if (triggerRef.current)
+                  onAction(member, "suspend", triggerRef.current)
+              }}
+            >
+              <UserRoundX aria-hidden="true" />
+              {actionLabels.suspend}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -280,42 +336,54 @@ function MemberControls({
 // 사이드바를 제외한 실제 콘텐츠 폭에 따라 표와 카드의 배치를 전환합니다.
 export function MemberTable({
   members,
+  rolesOnly,
   allMembers,
   viewer,
   transferPending,
   onAction,
 }: MemberTableProps) {
+  // 앱 내 이동은 주소의 조각만 바꾸므로 검토할 신청 행으로 키보드 초점도 옮깁니다.
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (id.startsWith("applicant-")) document.getElementById(id)?.focus()
+  }, [])
   return (
     <div className="@container min-w-0 overflow-clip rounded-2xl border bg-card shadow-xs">
       <Table aria-label="회원 목록" className="table-fixed @max-4xl:block">
-        <TableHeader className="bg-muted/80 @max-4xl:sr-only [&_th]:h-11 [&_th]:font-semibold [&_th]:text-muted-foreground">
+        <TableHeader className="bg-muted/80 @max-4xl:sr-only [&_th]:h-11 [&_th]:text-center [&_th]:font-semibold [&_th]:text-muted-foreground">
           <TableRow>
-            <TableHead scope="col" className="pl-5">
+            <TableHead scope="col" className="w-[27%]">
               회원 정보
             </TableHead>
-            <TableHead scope="col" className="w-1/4">
+            <TableHead scope="col" className="w-[21.5%]">
               로그인 수단
             </TableHead>
-            <TableHead scope="col" className="w-44">
-              신청일 · 처리 이력
+            <TableHead scope="col" className="w-[23.5%]">
+              신청·처리일 및 이력
             </TableHead>
-            <TableHead scope="col" className="w-28 text-center">
+            <TableHead scope="col" className="w-[11%]">
               상태
             </TableHead>
-            <TableHead scope="col" className="w-40 pr-5 text-right">
+            <TableHead scope="col" className="w-[17%]">
               관리
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody className="@max-4xl:block">
+        <TableBody className="@max-4xl:block @4xl:text-center">
           {members.map((member) => {
             const withdrawn = member.status === "withdrawn"
             return (
               <TableRow
                 key={member.id}
-                className="focus-within:bg-accent/30 hover:bg-accent/30 @max-4xl:grid @max-4xl:grid-cols-[minmax(0,1fr)_auto] @max-4xl:items-start @max-4xl:gap-x-3 @max-4xl:gap-y-3 @max-4xl:p-4 [&_td]:min-w-0 [&_td]:whitespace-normal @max-4xl:[&_td]:p-0 @4xl:[&_td]:py-4"
+                tabIndex={member.status === "pending" ? -1 : undefined}
+                id={
+                  member.status === "pending"
+                    ? `applicant-${member.id}`
+                    : undefined
+                }
+                className="scroll-m-6 target:bg-accent/70 focus-within:bg-accent/30 hover:bg-accent/30 focus:bg-accent/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset @max-4xl:grid @max-4xl:grid-cols-[minmax(0,1fr)_auto] @max-4xl:items-start @max-4xl:gap-x-3 @max-4xl:gap-y-3 @max-4xl:p-4 @max-xs:gap-x-2 @max-xs:px-3 [&_td]:min-w-0 [&_td]:whitespace-normal @max-4xl:[&_td]:p-0 @4xl:[&_td]:py-4"
               >
-                <TableCell className="pl-5">
+                <TableCell>
                   {withdrawn ? (
                     <span className="font-medium text-muted-foreground">
                       탈퇴한 회원
@@ -338,22 +406,7 @@ export function MemberTable({
                   )}
                 </TableCell>
                 <TableCell className="@max-4xl:col-span-full @max-4xl:empty:hidden">
-                  {!withdrawn && (
-                    <div className="@max-4xl:grid @max-4xl:grid-cols-[5.5rem_minmax(0,1fr)]">
-                      <span
-                        aria-hidden="true"
-                        className="text-[13px] text-muted-foreground @4xl:hidden"
-                      >
-                        신청일
-                      </span>
-                      <time
-                        dateTime={member.requestedAt}
-                        className="tabular-nums"
-                      >
-                        {formatDate(member.requestedAt, "yyyy. MM. dd.")}
-                      </time>
-                    </div>
-                  )}
+                  <MemberDates member={member} />
                   <MemberHistory member={member} allMembers={allMembers} />
                 </TableCell>
                 <TableCell className="text-center @max-4xl:col-start-2 @max-4xl:row-start-1">
@@ -366,11 +419,12 @@ export function MemberTable({
                     {statusLabels[member.status]}
                   </Badge>
                 </TableCell>
-                <TableCell className="pr-5 text-right @max-4xl:col-span-full @max-4xl:empty:hidden">
+                <TableCell className="@max-4xl:col-span-full @max-4xl:text-right @max-4xl:empty:hidden">
                   {!withdrawn && (
                     <MemberControls
                       member={member}
                       viewer={viewer}
+                      rolesOnly={rolesOnly}
                       transferPending={transferPending}
                       onAction={onAction}
                     />

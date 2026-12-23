@@ -21,7 +21,7 @@ import {
   actionLabels,
   roleLabels,
   statusLabels,
-  type ReviewAction,
+  type DirectoryAction,
   type MemberRole,
   canManageMembers,
   filterMembers,
@@ -46,37 +46,52 @@ const filters = [
 ] as const
 const explanations = {
   approve: "이 회원은 회사의 모든 견적과 공급자 정보를 관리할 수 있게 됩니다.",
-  reject: "이 신청자는 회사의 견적과 공급자 정보에 접근할 수 없습니다.",
+  reject:
+    "이 신청자는 회사 자료에 접근할 수 없습니다. 신청 정보는 거절 후 30일이 지나면 자동으로 영구 삭제됩니다.",
   suspend:
     "이 회원의 업무 화면 접근을 차단합니다. 작성한 견적은 그대로 유지됩니다.",
+  remove:
+    "즉시 탈퇴 처리하고 이름, 사진, 이메일과 로그인 연결을 삭제합니다. 재활성화할 수 없습니다. 30일 후 회원 목록에서도 영구 삭제됩니다. 회사 견적과 공유 링크, 익명 처리 이력은 유지됩니다.",
+  purge:
+    "가입 신청 정보와 로그인 연결을 지금 영구 삭제합니다. 복구할 수 없습니다. 회사 견적과 공유 링크, 익명 처리 이력은 유지됩니다.",
   reactivate:
     "이 회원이 다시 회사의 모든 견적과 공급자 정보를 관리할 수 있게 됩니다.",
 }
 
-export function AdminRoleBadge() {
-  const { viewer } = useMemberPreview()
-  return (
-    <span className="rounded-md bg-accent px-2 py-1 text-sm font-semibold text-accent-foreground">
-      {roleLabels[viewer.role]}
-    </span>
-  )
-}
-
-export function MemberDirectory() {
+export function MemberDirectory({
+  rolesOnly = false,
+  adminsOnly = false,
+  initialStatus = "all",
+}: {
+  rolesOnly?: boolean
+  adminsOnly?: boolean
+  initialStatus?: MemberStatus | "all"
+}) {
   const { viewer, members, review, transfer } = useMemberPreview()
-  const [role, setRole] = useState<MemberRole | "all">("all")
+  const [role, setRole] = useState<MemberRole | "all" | "admins">(
+    adminsOnly ? "admins" : "all"
+  )
   const [command, setCommand] = useState<RoleCommand | null>(null)
-  const [filter, setFilter] = useState<MemberStatus | "all">("all")
+  const [filter, setFilter] = useState<MemberStatus | "all">(initialStatus)
   const [term, setTerm] = useState("")
-  const [selected, setSelected] = useState<{
-    member: Member
-    action: ReviewAction
+  const [selection, setSelected] = useState<{
+    id: string
+    action: DirectoryAction
   } | null>(null)
+  const target =
+    selection && members.find((member) => member.id === selection.id)
+  const selected =
+    target && selection ? { member: target, action: selection.action } : null
   const input = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const notice = useRef<HTMLElement>(null)
-  const matching = filterMembers(members, "all", term, role)
+  const matching = filterMembers(
+    role === "admins" ? members.filter((m) => m.role !== "member") : members,
+    rolesOnly ? "approved" : "all",
+    term,
+    role === "admins" ? "all" : role
+  )
   const filtered =
     filter === "all"
       ? matching
@@ -98,7 +113,7 @@ export function MemberDirectory() {
       return
     }
     trigger.current = button
-    setSelected({ member, action })
+    setSelected({ id: member.id, action })
   }
   function confirm() {
     if (!selected) return
@@ -108,9 +123,16 @@ export function MemberDirectory() {
       toast.error("회원 상태가 변경되었습니다. 목록을 다시 확인해 주세요.")
       return
     }
-    toast.success(`${member.name} 님 · ${actionLabels[action]} 처리했습니다.`, {
-      description: "화면 예시이며 실제 계정 변경이나 메일 발송은 없습니다.",
-    })
+    toast.success(
+      action === "remove"
+        ? "회원을 삭제하고 탈퇴 처리했습니다."
+        : action === "purge"
+          ? "가입 신청 정보를 영구 삭제했습니다."
+          : `${actionLabels[action]} 처리했습니다.`,
+      {
+        description: "화면 예시이며 실제 계정 변경이나 메일 발송은 없습니다.",
+      }
+    )
     setSelected(null)
   }
 
@@ -141,21 +163,22 @@ export function MemberDirectory() {
   }
 
   return (
-    <div className="flex-1 rounded-b-2xl bg-background/70 px-4 py-6 sm:p-7 lg:p-9">
-      <div className="mx-auto grid max-w-6xl gap-5">
+    <div className="min-w-0">
+      <div className="grid min-w-0 grid-cols-1 gap-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold tracking-tight">회원 관리</h1>
+          <h1 className="text-[26px] font-bold tracking-tight">
+            {rolesOnly ? "권한 관리" : "회원 관리"}
+          </h1>
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2 max-sm:basis-full">
             <div className="relative shrink-0">
               <select
                 aria-label="회원 권한"
                 value={role}
-                onChange={(event) =>
-                  setRole(event.target.value as MemberRole | "all")
-                }
+                onChange={(event) => setRole(event.target.value as typeof role)}
                 className="h-10 cursor-pointer appearance-none rounded-[10px] border border-input/75 bg-card pr-8 pl-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <option value="all">전체 권한</option>
+                {rolesOnly && <option value="admins">관리자 전체</option>}
                 {Object.entries(roleLabels).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
@@ -199,48 +222,58 @@ export function MemberDirectory() {
             </div>
           </div>
         </div>
-        <TransferNotice ref={notice} onAction={askRole} />
-        <div
-          role="group"
-          aria-label="회원 상태"
-          className="flex flex-wrap gap-1.5 sm:gap-2"
-        >
-          {filters.map((status) => {
-            const count =
-              status === "all"
-                ? matching.length
-                : matching.filter((item) => item.status === status).length
-            const active = filter === status
-            return (
-              <Button
-                key={status}
-                type="button"
-                variant={active ? "default" : "outline"}
-                aria-pressed={active}
-                onClick={() => setFilter(status)}
-                className="h-10 gap-2 px-3.5 max-sm:px-2.5"
-              >
-                {status === "all" ? "전체" : statusLabels[status]}
-                <span
-                  className={cn(
-                    "font-bold tabular-nums",
-                    !active &&
-                      (status === "pending"
-                        ? "text-primary"
-                        : "text-muted-foreground")
-                  )}
+        {rolesOnly ? (
+          <>
+            <TransferNotice ref={notice} onAction={askRole} />
+            <p className="text-sm leading-6 break-keep text-muted-foreground">
+              이용 중인 회원만 표시합니다. 관리자로 지정하면 대표 관리자 이관을
+              요청할 수 있습니다. 회원 관리는 대표 관리자만 할 수 있습니다.
+            </p>
+          </>
+        ) : (
+          <div
+            role="group"
+            aria-label="회원 상태"
+            className="flex flex-wrap gap-1.5 sm:gap-2"
+          >
+            {filters.map((status) => {
+              const count =
+                status === "all"
+                  ? matching.length
+                  : matching.filter((item) => item.status === status).length
+              const active = filter === status
+              return (
+                <Button
+                  key={status}
+                  type="button"
+                  variant={active ? "default" : "outline"}
+                  aria-pressed={active}
+                  onClick={() => setFilter(status)}
+                  className="h-10 gap-2 px-3.5 max-sm:px-2.5"
                 >
-                  {count}
-                </span>
-              </Button>
-            )
-          })}
-        </div>
+                  {status === "all" ? "전체" : statusLabels[status]}
+                  <span
+                    className={cn(
+                      "font-bold tabular-nums",
+                      !active &&
+                        (status === "pending"
+                          ? "text-primary"
+                          : "text-muted-foreground")
+                    )}
+                  >
+                    {count}
+                  </span>
+                </Button>
+              )
+            })}
+          </div>
+        )}
         <span role="status" className="sr-only">
           {filtered.length}명 표시
         </span>
         {filtered.length ? (
           <MemberTable
+            rolesOnly={rolesOnly}
             members={filtered}
             allMembers={members}
             viewer={viewer}
@@ -295,7 +328,11 @@ export function MemberDirectory() {
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle className="text-lg font-bold">
-                  {actionLabels[selected.action]} 처리할까요?
+                  {selected.action === "remove"
+                    ? "회원을 삭제할까요?"
+                    : selected.action === "purge"
+                      ? "가입 신청을 영구 삭제할까요?"
+                      : `${actionLabels[selected.action]} 처리할까요?`}
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-left leading-6 break-keep">
                   <span className="mb-2 block font-semibold wrap-anywhere text-foreground">
@@ -314,7 +351,9 @@ export function MemberDirectory() {
                 <AlertDialogAction
                   variant={
                     selected.action === "reject" ||
-                    selected.action === "suspend"
+                    selected.action === "suspend" ||
+                    selected.action === "remove" ||
+                    selected.action === "purge"
                       ? "destructive"
                       : "default"
                   }

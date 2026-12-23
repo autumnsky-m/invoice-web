@@ -20,10 +20,11 @@ const [admin, approved, google, pending, other, suspended, rejected, former] =
 const at = "2026-12-22T10:30:00Z"
 
 describe("회원 관리", () => {
-  it("승인 관리자만 다른 회원을 처리할 수 있다", () => {
+  it("이용 중인 대표 관리자만 다른 회원을 처리할 수 있다", () => {
     expect(canManageMembers(admin)).toBe(true)
     for (const actor of [
       approved,
+      { ...admin, role: "admin" as const },
       pending,
       suspended,
       rejected,

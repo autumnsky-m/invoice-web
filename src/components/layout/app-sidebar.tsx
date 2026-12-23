@@ -2,11 +2,13 @@
 
 import {
   Building2,
+  Check,
   FolderClosed,
   LogOut,
   Settings,
   SquarePen,
   Trash2,
+  UserRound,
   Users,
   X,
 } from "lucide-react"
@@ -18,6 +20,12 @@ import { MemberAvatar } from "@/components/common/member-avatar"
 import { NewQuoteButton } from "@/components/layout/new-quote-button"
 import { useMemberPreview } from "@/components/providers/member-preview-provider"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { SheetClose } from "@/components/ui/sheet"
 import {
   Sidebar,
@@ -27,24 +35,97 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { canManageMembers } from "@/lib/members"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn, isActivePath } from "@/lib/utils"
 
 const menuButtonClass =
   "h-11 justify-start gap-3 rounded-[10px] border-0 px-3.5 text-[15px] font-medium tracking-tight text-muted-foreground hover:bg-secondary hover:text-foreground data-active:font-semibold data-active:shadow-xs data-active:ring-1 data-active:ring-border data-active:focus-visible:ring-2 data-active:focus-visible:ring-sidebar-ring data-active:hover:bg-sidebar-accent data-active:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center [&_svg]:size-[19px] [&_svg]:stroke-[1.7]"
 
+const accountLinks = [
+  { label: "내 계정", href: "/account/settings", icon: UserRound },
+  { label: "팀원 목록", href: "/account/team", icon: Users },
+] as const
+
+function AccountMenu() {
+  const pathname = usePathname()
+  const { viewer } = useMemberPreview()
+  const { isMobile, setOpenMobile } = useSidebar()
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <SidebarMenuButton
+            type="button"
+            tooltip="내 계정 및 팀원 목록"
+            aria-label="내 계정 및 팀원 목록"
+            isActive={accountLinks.some(({ href }) =>
+              isActivePath(pathname, href)
+            )}
+            className={cn(
+              menuButtonClass,
+              "aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
+            )}
+          />
+        }
+      >
+        <MemberAvatar
+          name={viewer.name}
+          photo={viewer.photo}
+          className="size-6 text-sm"
+        />
+        <span className="min-w-0 truncate text-foreground group-data-[collapsible=icon]:sr-only">
+          {viewer.name}
+        </span>
+        <Settings
+          aria-hidden
+          className="ml-auto group-data-[collapsible=icon]:hidden"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="top"
+        sideOffset={8}
+        align="start"
+        className="min-w-48 rounded-xl p-1.5 shadow-lg"
+      >
+        {accountLinks.map(({ href, label, icon: Icon }) => {
+          const active = isActivePath(pathname, href)
+          return (
+            <DropdownMenuItem
+              key={href}
+              render={<Link href={href} prefetch={false} />}
+              aria-current={pathname === href ? "page" : undefined}
+              className={cn(
+                "min-h-11 cursor-pointer gap-2.5 rounded-lg px-3 text-sm font-medium",
+                active && "text-primary"
+              )}
+              onClick={() => {
+                if (isMobile) setOpenMobile(false)
+              }}
+            >
+              <Icon aria-hidden className="size-[18px]" />
+              {label}
+              {active && <Check aria-hidden className="ml-auto size-4" />}
+            </DropdownMenuItem>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function AppSidebar() {
   const pathname = usePathname()
   const router = useRouter()
-  const { isMobile, toggleSidebar } = useSidebar()
-  const { viewer, members, transfer } = useMemberPreview()
-  if (isActivePath(pathname, "/admin")) return null
-  const incoming = transfer?.status === "pending" && transfer.toId === viewer.id
-  const requests = members.filter(
-    (member) => member.status === "pending"
-  ).length
+  const { isMobile, open, toggleSidebar } = useSidebar()
+  const toggleLabel = open ? "사이드바 접기" : "사이드바 펼치기"
   const isNewQuote =
     isActivePath(pathname, "/quotes/new") || pathname.startsWith("/quotes/new~")
   const items = [
@@ -76,12 +157,12 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="group-data-[side=left]:border-r-0">
-      <SidebarHeader className="h-21 shrink-0 flex-row items-center gap-3 overflow-hidden px-6 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-        <LogoMark className="size-9 rounded-[11px] [&_svg]:size-5" />
+      <SidebarHeader className="h-21 shrink-0 flex-row items-center gap-2.5 overflow-hidden pr-4 pl-6 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <LogoMark className="size-9 rounded-[11px] group-data-[collapsible=icon]:hidden [&_svg]:size-5" />
         <span className="text-[19px] font-bold tracking-[-0.045em] whitespace-nowrap group-data-[collapsible=icon]:sr-only">
           견적 관리
         </span>
-        {isMobile && (
+        {isMobile ? (
           <SheetClose
             aria-label="메뉴 닫기"
             render={
@@ -90,6 +171,20 @@ export function AppSidebar() {
           >
             <X className="size-5" />
           </SheetClose>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <SidebarTrigger
+                  aria-label={toggleLabel}
+                  className="ml-auto size-10 shrink-0 text-muted-foreground group-data-[collapsible=icon]:ml-0 hover:bg-secondary hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-secondary aria-expanded:hover:text-foreground [&_svg]:size-5! [&_svg]:stroke-[1.7]"
+                />
+              }
+            />
+            <TooltipContent side={open ? "bottom" : "right"}>
+              {toggleLabel}
+            </TooltipContent>
+          </Tooltip>
         )}
       </SidebarHeader>
 
@@ -119,65 +214,8 @@ export function AppSidebar() {
 
       <SidebarFooter className="mx-4 border-t px-0 py-4 group-data-[collapsible=icon]:mx-2">
         <SidebarMenu>
-          {canManageMembers(viewer) && (
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                render={<Link href="/admin/users" />}
-                tooltip="회원 관리"
-                className={menuButtonClass}
-                onClick={isMobile ? toggleSidebar : undefined}
-              >
-                <Users aria-hidden />
-                <span className="group-data-[collapsible=icon]:sr-only">
-                  회원 관리
-                </span>
-                {incoming && (
-                  <span
-                    aria-label="대표 관리자 이관 요청 1건"
-                    className="ml-auto rounded-md bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground group-data-[collapsible=icon]:sr-only"
-                  >
-                    이관
-                  </span>
-                )}
-                {requests > 0 && (
-                  <span
-                    aria-label={`승인 대기 ${requests}명`}
-                    className={cn(
-                      !incoming && "ml-auto",
-                      "rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground group-data-[collapsible=icon]:sr-only"
-                    )}
-                  >
-                    {requests}
-                  </span>
-                )}
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
           <SidebarMenuItem>
-            <SidebarMenuButton
-              render={<Link href="/account/settings" />}
-              tooltip="내 계정 설정"
-              isActive={isActivePath(pathname, "/account/settings")}
-              aria-current={
-                pathname === "/account/settings" ? "page" : undefined
-              }
-              aria-label="내 계정 설정"
-              className={menuButtonClass}
-              onClick={isMobile ? toggleSidebar : undefined}
-            >
-              <MemberAvatar
-                name={viewer.name}
-                photo={viewer.photo}
-                className="size-6 text-sm"
-              />
-              <span className="min-w-0 truncate text-foreground group-data-[collapsible=icon]:sr-only">
-                {viewer.name}
-              </span>
-              <Settings
-                aria-hidden
-                className="ml-auto group-data-[collapsible=icon]:hidden"
-              />
-            </SidebarMenuButton>
+            <AccountMenu />
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton

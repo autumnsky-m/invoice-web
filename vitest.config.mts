@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
 
 /**
@@ -12,6 +13,11 @@ export default defineConfig({
   resolve: {
     // tsconfig.json의 "@/*" 경로 별칭을 그대로 사용 (Vite 8 내장 기능)
     tsconfigPaths: true,
+    alias: {
+      "server-only": fileURLToPath(
+        new URL("./tests/server-only.ts", import.meta.url)
+      ),
+    },
   },
   test: {
     environment: "node",
