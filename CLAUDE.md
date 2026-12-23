@@ -66,20 +66,21 @@ PRD(`docs/PRD.md`)가 정해지면 `starter-optimizer` 서브에이전트(`.clau
 
 공통 루트에 Noto Sans KR과 전역 설정을 두고 `src/app/` 아래 라우트 그룹으로 화면 틀을 나눕니다. 그룹 이름은 주소에 나타나지 않습니다.
 
-- `(operator)`의 프로젝트·견적 작성·공급자 정보에서 `SidebarProvider`가 `sidebar_state` 쿠키를 읽은 초기값을 사용합니다. `SidebarInset`이 main을 렌더링합니다. 메뉴 토글은 프로젝트·공급자 정보의 `OperatorPageHeader`와 작성 화면의 `EditorHeader`에 있습니다. 새 견적은 `NewQuoteButton`으로 작성 화면에 이동합니다. 실제 생성과 인증은 추후 연결합니다.
-- `(operator)/quotes/[id]/page.tsx`가 예시 견적을 조회해 `components/sections/quote-editor/`의 `QuoteEditor`에 필요한 값만 전달합니다. 존재하지 않는 ID는 `notFound()`로 처리합니다. 발행 상태에서만 공유 경로를 전달합니다.
-- `(operator)/quotes/page.tsx`는 `lib/quote/list.ts`에서 첫 번째 안의 총계를 계산해 `QuoteListRow` 목록만 전달합니다. 운영자 레이아웃의 `QuotePreviewProvider`가 같은 탭에서 직접 만든 폴더, 별칭, 견적 생성·복제·휴지통와 저장·발행 변경을 공유합니다. 새로고침하면 초기화되며 실제 저장소 연결 시 미리보기 ID와 함께 제거합니다.
-- `(operator)/trash/page.tsx`에서 `components/sections/trash/`에 목록 행을 전달합니다. `lib/quote/trash.ts`가 이동 묶음, 복원·영구 삭제, 30일 만료와 활성 견적 구분을 관리합니다. 발행 중인 견적을 포함한 폴더는 이동할 수 없습니다. Task 013에서 `quote-store`, Task 021·023에서 서버 예약 삭제와 권한을 연결합니다.
+- `(operator)`의 프로젝트·견적 작성·공급자 정보에서 `SidebarProvider`가 `sidebar_state` 쿠키를 읽은 초기값을 사용합니다. `SidebarInset`이 main을 렌더링합니다. 메뉴 토글은 프로젝트·공급자 정보의 `OperatorPageHeader`와 작성 화면의 `EditorHeader`에 있습니다. `NewQuoteButton`은 상단과 사이드바가 요청 상태를 공유합니다. 한 번 누르면 서버에 미분류 견적 한 건을 만들고 반환된 주소로 이동합니다.
+- `(operator)/quotes/[id]/page.tsx`는 UUID를 검사하고 `await connection()` 후 `quoteStore.getEditor`로 조회합니다. 잘못된 ID와 없는 견적은 `notFound()`로 처리하며, 휴지통에 있으면 복원 안내만 전달합니다. `QuoteEditor`에는 `quoteFormSchema`로 추린 본문과 식별자·상태·수정 시각·문서번호·별칭을 전달합니다. 공급자는 작성 중에는 공통 정보, 발행 후에는 발행 당시 사본을 전달합니다.
+- `/quotes`는 `quoteStore.listProjects()`로 직접 만든 폴더의 이름·생성 식별자와 첫 안 총계·별칭·복제본 표시를 포함한 목록을 함께 읽습니다. `QuotePreviewProvider`는 폴더 탐색과 새 견적의 행사명 제안을 관리합니다. 폴더 주소에는 임의 식별자를 쓰고 이름은 같은 탭의 `sessionStorage`에서 복구합니다.
+- `/trash`는 `quoteStore.listTrash()`에서 받은 묶음, 활성 폴더명과 서버 시각으로 그립니다. `lib/quote-store/trash.ts`가 이동·복원·영구 삭제와 만료를 처리합니다. 발행 중인 견적을 포함한 폴더는 이동할 수 없습니다. 로컬에서는 조회·변경 전에 720시간이 지난 묶음을 지우고 Task 021·023에서 서버 예약 삭제와 권한을 연결합니다.
 - `lib/quote/projects.ts`에서 공백을 정리한 행사명으로 견적을 묶습니다. 폴더에서 새 견적을 시작하면 행사명만 미리 채우고 상단 임시저장·발행 성공 시 분류합니다. 발행 중에도 수정 가능한 운영자용 별칭은 본문·상태·고객 화면·출력물과 분리합니다.
-- 운영자 레이아웃의 `SupplierProvider`는 같은 탭에서 공급자 변경값을 공유하며 새로고침하면 초기화됩니다. 설정과 견적 작성 화면은 `components/forms/supplier-fields.tsx`와 `supplierSchema`를 공유합니다. 사업자 등록번호·전화·팩스는 숫자와 하이픈, 빈칸을 허용합니다.
+- 공급자 설정과 견적 작성 화면은 `quoteStore.getSupplier()`, `useSupplierForm`, `supplierSchema`와 공통 입력 칸을 사용합니다. 사업자 등록번호·전화·팩스는 숫자와 하이픈, 빈칸을 허용합니다.
 - 견적 작성 화면은 `lib/quote/groups.ts`로 구분을 정리하고 `lib/quote/calculate.ts`로 금액을 계산합니다. 사용자 결정에 따라 이 부분은 화면 검토 단계부터 동작합니다.
 - `(public)`은 안내·가입·로그인·이메일 인증 안내·가입 상태·비밀번호 찾기와 재설정·고객 견적서에 `PublicShell`을 적용합니다. 그룹 밖에 있는 루트 `not-found.tsx`·`error.tsx`는 직접 같은 틀을 사용합니다. `(public)/not-found.tsx`에서는 머리글과 바닥글이 겹치지 않도록 `InvalidLink` 본문만 공유합니다.
-- 고객 견적서 페이지가 서버 전용 `lib/mock/customer-quotes.ts`에서 공개용 `CustomerQuote`만 받아 `components/sections/customer-quote/`에 전달합니다. 안이 둘 이상일 때만 탭을 표시합니다. `lib/quote/group-items.ts`가 기존 구분 정렬에 이어지는 항목 묶기를 추가합니다. 실제 링크 판정과 PDF는 Task 016·017에 연결합니다.
+- 고객 견적서 페이지는 서버 전용 `quoteStore.getCustomerQuote(token)`에서 `ok | notFound | error`를 받아 공개용 `CustomerQuote`만 `components/sections/customer-quote/`에 전달합니다. 안이 둘 이상일 때만 탭을 표시합니다. `lib/quote/validity.ts`가 한국 날짜 기준 만료 여부를 판정합니다.
+- `/q/[token]/pdf`는 같은 조회와 판정을 거쳐 현재 안만 `lib/quote-pdf/`에서 생성합니다. `plan`은 1부터 시작하며 생략하면 첫 안입니다. `lib/quote/files.ts`에 파일명과 다운로드 헤더 처리를 둡니다. `assets/fonts/pretendard/`의 글꼴과 사용 허가서를 빌드에 포함합니다.
 - **고객이 보는 화면**에는 이동 메뉴를 두지 않습니다(PRD "메뉴 구조"). 로고도 `<Logo asLink={false} />`로 링크 없이 씁니다. 이동 메뉴는 로그인한 운영자 화면의 사이드바에만 둡니다. 테마 전환은 어디에도 두지 않습니다.
 - 안내·찾을 수 없음·일반 오류·전역 오류 화면은 국문으로 작성하고 `StatusMessage`와 `ContactInfo`를 공유합니다. 안내에만 로그인 링크를 둡니다. 두 오류 화면은 `LoadError`로 다시 시도 기능을 제공하며 루트 레이아웃을 대체하는 `global-error.tsx`에는 글꼴·전역 스타일·검색 제외를 직접 적용합니다. 문의처는 Task 025에서 확정합니다.
 - `loading.tsx`는 두지 않습니다. 로딩 화면이 먼저 전송되면 없는 링크도 404가 아닌 200으로 응답합니다(`node_modules/next/dist/docs/app/api-reference/file-conventions/loading.md`의 Status codes).
 
-루트 `layout.tsx`가 SEO 메타데이터(`title.template = "%s | 사이트명"`)와 `Providers`(next-themes → Tooltip → sonner `Toaster`)를 감쌉니다. 테마는 `theme-provider.tsx`의 `forcedTheme="light"`와 `Toaster`의 `theme="light"`로 **라이트 고정**입니다(`globals.css`의 `.dark` 변수와 next-themes는 남겨 둠). 새 전역 프로바이더는 `src/components/providers/providers.tsx`에 추가합니다. 루트 레이아웃이 실패하면 `global-error.tsx`가 자체 `<html>`로 대신 렌더링됩니다(프로바이더·헤더·푸터 없음).
+루트 `layout.tsx`가 SEO 메타데이터(`title.template = "%s | 사이트명"`)와 `Providers`(Tooltip → sonner `Toaster`)를 감쌉니다. 테마는 `<html>`의 `light` 클래스와 `globals.css`의 `color-scheme: light`, `Toaster`의 `theme="light"`로 **라이트 고정**입니다. 새 전역 프로바이더는 `src/components/providers/providers.tsx`에 추가합니다. 루트 레이아웃이 실패하면 `global-error.tsx`가 자체 `<html>`로 대신 렌더링됩니다(프로바이더·헤더·푸터 없음).
 
 로고 모양은 `components/common/logo.tsx`의 `LogoMark` 한 곳에서 관리합니다(지금은 lucide `FileText` 아이콘, 실제 로고가 정해지면 교체).
 
@@ -102,15 +103,18 @@ L5 Page (app/**/page.tsx) → L4 sections/, forms/ → L3 layout/ · L2 common/ 
 ### 데이터·검증
 
 - `src/lib/validations/quote.ts`에 견적·안·품목·공급자의 Zod 스키마와 추론 타입을 둡니다. 공통 국문 라벨과 화면별 타입은 `src/lib/quote/`에서 관리합니다.
-- 1단계의 예시 견적과 공급자 정보는 `src/lib/mock/`에서 관리합니다. 서버 페이지가 필요한 입력값과 복구 예시, `mock/actions.ts`의 저장·발행·취소 함수를 작성 화면에 전달합니다. 이 단계의 함수는 예시 응답만 반환하며, 견적이나 복구 내용을 서버와 브라우저 저장소에 기록하지 않습니다.
+- `src/lib/quote-store/actions.ts`에서 생성·복제·임시저장·발행·발행 취소 및 폴더·별칭·공급자·휴지통 변경을 처리하고 성공 후 `revalidatePath`로 관련 화면을 갱신합니다. 별칭과 공급자를 저장해도 견적 본문의 수정 시각을 바꾸지 않습니다. 이동·영구 삭제 후 견적별 복구본을 정리합니다. 발행한 견적의 작성 화면에만 공유 경로를 넘깁니다. `src/lib/mock/`에는 인증을 연결할 때까지 계정·회원 예시만 유지합니다.
+- `useQuoteDraft`는 견적 ID별로 `use-local-storage-state`에 폼 값과 기준 수정 시각을 보관합니다. `src/lib/quote/draft.ts`에서 입력 구조와 ID를 확인합니다. 발행한 견적이나 저장된 값과 같은 내용에는 복구 안내를 표시하지 않습니다. 상단 임시저장·발행 성공과 버리기 때 해당 복구본을 지웁니다. 로그아웃 시 정리는 Task 022에서 연결합니다.
 - **저장은 `src/lib/quote-store/`의 함수로만** 합니다. 화면과 다른 코드는 저장 위치를 알지 못하게 둡니다. Supabase 연동 전에는 이 폴더가 내 컴퓨터의 `.data/`(git 제외)에 파일로 저장하고, 연동 단계에서 폴더 안만 Supabase로 바꾼 뒤 시험용 코드를 지웁니다. 시험용 저장소는 개발 환경에서만 동작해야 합니다.
 - 저장·발행의 필수 칸(PRD "저장"·"발행")은 화면과 서버에서 같은 규칙으로 모두 검사합니다. 비어 있으면 저장하지 않고 빠진 칸을 팝업으로 알립니다.
 - **Supabase**(연동 단계부터): 접속 코드는 `src/lib/supabase/`에만 두고, 테이블·RLS·함수는 `supabase/migrations/`에 SQL로 남깁니다. 모든 테이블에 RLS를 켭니다. 견적·안·품목은 데이터베이스 함수 하나로 한 번에 저장합니다. `SUPABASE_SECRET_KEY`는 RLS를 건너뛰므로 서버 전용 코드(고객 링크 조회)에서만 쓰고 `NEXT_PUBLIC_`을 붙이지 않습니다.
-- 인증 폼은 `lib/validations/auth.ts`로 검사하고 입력값을 전송·보관하지 않습니다. 운영자 그룹의 `MemberPreviewProvider`가 내 계정과 회원 관리 예시를 유지합니다. 로그인 후 비밀번호 변경은 이 그룹 안에 둡니다. 회원 관리는 별도 화면으로 관리자 예시에만 목록을 전달합니다. 서버 전용 `ACCOUNT_PREVIEW_MEMBER`는 로컬 시연에만 사용합니다.
+- 인증 폼은 `lib/validations/auth.ts`로 검사하고 입력값을 전송·보관하지 않습니다. 운영자 공통 레이아웃에는 본인 정보와 수신한 이관 요청만 전달합니다. `/account/team`에서만 승인 회원에게 다른 승인 회원의 표시 이름·사진·역할을 제공합니다. 팀원 목록은 조회 전용입니다. `src/app/admin/`의 독립 레이아웃과 페이지는 서버에서 대표 관리자 여부를 검사하고, 운영 빌드에서 미리보기를 차단합니다. `ACCOUNT_PREVIEW_MEMBER`는 로컬 시연에만 사용합니다.
 - 내 계정의 표시 이름과 사진은 `MemberAvatar`와 회원 목록에 반영합니다. 가입 이름은 보존합니다. 사진은 `lib/profile-photo.ts`에서 검사하고 브라우저에서 자릅니다. 처리 이력은 회원 ID를 참조합니다. 승인 회원만 탈퇴할 수 있고 대표 관리자는 이관 완료 전까지 탈퇴할 수 없습니다. 탈퇴 시 이름·사진·로그인 정보를 지우고 ‘탈퇴한 회원’으로 표시합니다.
-- 회원 관리에서 대표 관리자(owner)만 관리자(admin)를 지정·해제하고 이관을 요청합니다. 관리자도 일반 회원(member)의 가입과 상태를 처리할 수 있습니다. 이관은 `lib/ownership.ts`에서 처리하며 한 건만 대기하고 168시간 후 만료됩니다. 이관 알림은 회원 관리 안에서만 표시합니다.
-- 실제 인증은 연동 단계에서 [설정 가이드](docs/GOOGLE_AUTH_SETUP.md)를 따라 연결하고 미리보기 데이터를 제거합니다. 가입자 본인 확인과 회사 이용 승인을 구분합니다. 승인된 회원은 견적과 공급자 정보를 관리하고 관리자만 회원 관리를 합니다. 로그인 확인은 `src/proxy.ts`에서 합니다(Next.js 16은 `middleware.ts`가 아님). `proxy.ts`만 믿지 않고 데이터를 읽고 쓰는 서버 코드에서도 로그인을 확인합니다.
-- 금액은 계산 함수 하나(`src/lib/quote/`)로 구해 작성 화면·목록·고객 화면·PDF·Excel이 같이 씁니다. 총계는 저장하지 않습니다.
+- `lib/member-retention.ts`에서 이용 중지 회원 삭제와 거절 신청의 즉시 영구 삭제를 구분합니다. 이용 중지만으로는 기한이 시작되지 않습니다. 탈퇴·거절 시점부터 720시간이 지나면 목록과 개인 식별자를 지우고 익명 이력과 회사 자료를 보존합니다. 운영 예약 작업은 Task 021~022에서 연결합니다.
+- 대표 관리자만 `/admin`에서 관리용 회원 목록·이력 확인, 승인·중지, 관리자 지정·해제와 이관 요청을 수행합니다. 일반 관리자는 본인이 받은 이관 요청에만 내 계정에서 응답합니다. `lib/ownership.ts`는 한 번에 한 건, 168시간 만료와 역할 변경을 검사합니다. 업무 영역에 관리자 메뉴나 링크를 두지 않습니다.
+- 실제 인증은 연동 단계에서 [설정 가이드](docs/GOOGLE_AUTH_SETUP.md)를 따라 연결하고 미리보기 데이터를 제거합니다. 가입자 본인 확인과 회사 이용 승인을 구분합니다. 승인된 회원은 견적과 공급자 정보를 관리하고 인증 앱 2단계 인증을 마친 대표 관리자만 회원 관리를 합니다. 개발자 예외 키는 두지 않습니다. 로그인 확인은 `src/proxy.ts`에서 합니다(Next.js 16은 `middleware.ts`가 아님). `proxy.ts`만 믿지 않고 데이터를 읽고 쓰는 서버 코드에서도 로그인을 확인합니다.
+- 금액은 계산 함수 하나(`src/lib/quote/`)로 구해 작성 화면·목록·고객 화면·PDF·Excel이 같이 씁니다. 총계는 저장하지 않습니다. 직접 연결한 내역만 항목을 공유합니다. 합계 제외, 내역별 직접 입력 금액, 자동 계산 순으로 적용합니다. Excel 내보내기는 직접 입력 금액을 고정하고 자동 계산에는 같은 규칙의 수식을 셀에 넣고 계산 함수의 결과를 함께 저장합니다.
+- 발행한 견적은 발행 당시의 공급자 정보를 보관해 보여 줍니다(PRD "발행").
 - `TODO` 주석은 실제 값(문의처·로고)을 연결할 위치입니다.
 - 날짜만 필요한 값은 `"2026-12-07"` 형태 문자열로 두고 `lib/format.ts`의 `formatDate`로 표시합니다 (서버/브라우저 시간대 차이로 인한 hydration 불일치 방지).
 
@@ -124,7 +128,6 @@ L5 Page (app/**/page.tsx) → L4 sections/, forms/ → L3 layout/ · L2 common/ 
 | 새로고침 후 유지할 사용자 설정 | use-local-storage-state |
 | 디바운스·클립보드·바깥 클릭·토글·타이머·이벤트 | usehooks-ts (`useDebounceValue`, `useCopyToClipboard`, `useOnClickOutside`, `useBoolean`, `useInterval` 등) |
 | 클라이언트 전용 값 (hydration 안전) | usehooks-ts `useIsClient` |
-| 다크모드 | next-themes `useTheme` |
 | 폼 상태 / 토스트 / 날짜 | react-hook-form / sonner `toast` / date-fns (`ko` 로케일) |
 
 usehooks-ts의 `useMediaQuery`·`useLocalStorage`는 위 전용 라이브러리와 겹치므로 사용하지 않습니다. `useIsMobile`은 shadcn `sidebar`가 이 이름으로 import하므로 이름을 바꾸지 않습니다.
