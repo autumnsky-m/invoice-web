@@ -38,11 +38,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: next-themes가 <html>의 class를 변경하므로 필요
     <html
       lang="ko"
-      suppressHydrationWarning
-      className={`${notoSansKr.variable} h-full antialiased`}
+      className={`${notoSansKr.variable} light h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>
