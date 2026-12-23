@@ -21,6 +21,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  serverExternalPackages: ["@react-pdf/renderer"],
+  outputFileTracingIncludes: {
+    "/q/*/pdf": ["./assets/fonts/pretendard/*"],
+  },
   // 복사한 고객 링크의 토큰이 개발 서버 요청 기록에 남지 않도록 합니다.
   logging: { incomingRequests: { ignore: [/^\/q\//] } },
   // <Link href>·router.push의 주소를 실제 페이지 목록과 대조해 타입 검사

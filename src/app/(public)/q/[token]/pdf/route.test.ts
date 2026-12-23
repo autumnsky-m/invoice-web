@@ -1,0 +1,131 @@
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import type { CustomerQuote } from "@/lib/quote/types"
+import * as pdf from "@/lib/quote-pdf/document"
+import { quoteStore } from "@/lib/quote-store/store"
+
+import { GET } from "./route"
+
+vi.mock("@/lib/quote-store/store", () => ({
+  quoteStore: { getCustomerQuote: vi.fn() },
+}))
+
+const lookup = vi.mocked(quoteStore.getCustomerQuote)
+const token = "a".repeat(48)
+function get(query = "") {
+  return GET(new Request(`http://localhost/q/${token}/pdf${query}`), {
+    params: Promise.resolve({ token }),
+  })
+}
+
+const quote: CustomerQuote = {
+  documentNumber: "S-miles : 20261223_01",
+  title: "가상 행사",
+  clientName: "예시",
+  eventPeriod: "",
+  venue: "",
+  paymentTerms: "",
+  issueDate: "2026-12-23",
+  validDays: 7,
+  expiresOn: "2026-12-30",
+  isExpired: true,
+  managementRate: 0,
+  profitRate: 0,
+  notice: "",
+  supplier: {
+    companyName: "㈜예시",
+    businessNumber: "",
+    representative: "",
+    address: "",
+    businessType: "",
+    businessItem: "",
+    phone: "",
+    fax: "",
+  },
+  plans: ["기본안", "확장안"].map((name, index) => {
+    const amount = 1000 * (index + 1)
+    const category = "현장 운영"
+    return {
+      name,
+      items: [
+        {
+          category,
+          name: "진행요원",
+          description: "안내".repeat(25),
+          quantity: null,
+          days: null,
+          unitPrice: null,
+          amount,
+          excluded: false,
+          note: "",
+        },
+      ],
+      amounts: {
+        categorySubtotals: [{ category, amount }],
+        subtotal: amount,
+        managementFee: 0,
+        profit: 0,
+        total: amount,
+      },
+    }
+  }),
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  lookup.mockReset()
+})
+
+async function expectError(response: Response, status: number) {
+  expect(response.status).toBe(status)
+  expect(response.headers.get("content-type")).toContain("text/html")
+  expect(response.headers.has("content-disposition")).toBe(false)
+  expect(response.headers.get("cache-control")).toContain("no-store")
+  expect(response.headers.get("x-robots-tag")).toContain("noindex")
+  const body = await response.text()
+  expect(body).not.toContain(token)
+  expect(body).not.toContain(quote.title)
+  return body
+}
+
+describe("고객 PDF 다운로드", () => {
+  it("만료된 발행본도 선택한 안만 실제 한글 PDF로 만듭니다", async () => {
+    lookup.mockResolvedValue({ kind: "ok", quote })
+    const render = vi.spyOn(pdf, "renderQuotePdf")
+    const response = await get("?plan=2")
+    expect(lookup).toHaveBeenCalledWith(token)
+    expect(render).toHaveBeenCalledWith(quote, quote.plans[1])
+    expect(response.status).toBe(200)
+    expect(response.headers.get("content-type")).toBe("application/pdf")
+    expect(response.headers.get("cache-control")).toBe("private, no-store")
+    expect(response.headers.get("x-robots-tag")).toContain("noindex")
+    expect(
+      decodeURIComponent(response.headers.get("content-disposition")!)
+    ).toContain("_확장안.pdf")
+    expect(
+      Buffer.from(await response.arrayBuffer())
+        .subarray(0, 5)
+        .toString()
+    ).toBe("%PDF-")
+  })
+  it("형식 오류, 없는 안, 유효하지 않은 링크는 같은 404 안내를 보냅니다", async () => {
+    const invalid = await expectError(await get("?plan=0"), 404)
+    expect(lookup).not.toHaveBeenCalled()
+    lookup
+      .mockResolvedValueOnce({ kind: "ok", quote })
+      .mockResolvedValueOnce({ kind: "notFound" })
+    expect(await expectError(await get("?plan=3"), 404)).toBe(invalid)
+    expect(await expectError(await get(), 404)).toBe(invalid)
+  })
+  it("조회 장애와 렌더링 실패는 다운로드 대신 재시도 안내를 보냅니다", async () => {
+    lookup
+      .mockResolvedValueOnce({ kind: "error" })
+      .mockResolvedValueOnce({ kind: "ok", quote })
+    const unavailable = await expectError(await get(), 503)
+    expect(unavailable).toContain("다시 시도")
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(pdf, "renderQuotePdf").mockRejectedValueOnce(new Error(token))
+    expect(await expectError(await get(), 503)).toBe(unavailable)
+    expect(JSON.stringify(log.mock.calls)).not.toContain(token)
+  })
+})
