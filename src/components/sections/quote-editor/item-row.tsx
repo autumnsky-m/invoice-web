@@ -184,7 +184,10 @@ export function ItemRow({
                   aria-label={`${row} ${labels[key]}`}
                   aria-invalid={!!error}
                   aria-describedby={error ? field.name + "-error" : undefined}
-                  className={cn(inputStyle, "@2xl:pl-1")}
+                  className={cn(
+                    inputStyle,
+                    key === "unitPrice" ? "@2xl:pl-1" : "px-1 text-center"
+                  )}
                 />
                 {error && (
                   <span
@@ -203,7 +206,7 @@ export function ItemRow({
   }
 
   return (
-    <TableRow className="group/row focus-within:bg-accent/30 @max-2xl:grid @max-2xl:grid-cols-4 @max-2xl:gap-2.5 @max-2xl:p-4 @2xl:divide-x @2xl:divide-muted @max-2xl:[&>td]:min-w-0 @max-2xl:[&>td]:p-0 @2xl:[&>td]:px-1 @2xl:[&>td]:py-0.5">
+    <TableRow className="group/row border-dashed border-slate-300/80 focus-within:bg-accent/30 nth-last-2:border-solid nth-last-2:border-border @max-2xl:grid @max-2xl:grid-cols-4 @max-2xl:gap-2.5 @max-2xl:p-4 @2xl:divide-x @2xl:divide-muted @max-2xl:[&>td]:min-w-0 @max-2xl:[&>td]:p-0 @2xl:[&>td]:px-1 @2xl:[&>td]:py-0.5">
       {head && (
         <TableCell rowSpan={detailCount} className="col-span-3">
           <div className="flex items-center gap-1 text-muted-foreground @2xl:justify-center">

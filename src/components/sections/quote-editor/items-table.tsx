@@ -44,30 +44,31 @@ function ItemColumns() {
     <>
       <colgroup className="@max-2xl:hidden">
         <col className="w-14" />
-        <col className="w-36" />
+        <col className="w-28 @min-[68rem]:w-36" />
+        {/* 960px 표에서도 내역에 220px 이상 남기고, 늘어나는 폭은 내역에 배정합니다. */}
         <col />
-        <col className="w-18" />
-        <col className="w-18" />
-        <col className="w-28" />
-        <col className="w-32" />
-        <col className="w-30" />
-        <col className="w-19" />
-        <col className="w-11" />
+        <col className="w-15 @min-[68rem]:w-18" />
+        <col className="w-15 @min-[68rem]:w-18" />
+        <col className="w-26 @min-[68rem]:w-28" />
+        <col className="w-30 @min-[68rem]:w-32" />
+        <col className="w-29 @min-[68rem]:w-30" />
+        <col className="w-18 @min-[68rem]:w-19" />
+        <col className="w-10 @min-[68rem]:w-11" />
       </colgroup>
-      <TableHeader className="sticky top-0 z-10 bg-muted shadow-[0_1px_0_var(--border)] @max-2xl:hidden [&_th]:h-10 [&_th]:font-semibold">
+      <TableHeader className="sticky top-0 z-10 bg-muted shadow-[0_1px_0_var(--border)] @max-2xl:hidden [&_th]:h-10 [&_th]:text-center [&_th]:font-semibold">
         <TableRow className="border-0">
-          <TableHead className="text-center">순서</TableHead>
-          <TableHead className="pl-3">
+          <TableHead>순서</TableHead>
+          <TableHead>
             <Tooltip>
               <TooltipTrigger
                 type="button"
-                className="inline-flex cursor-help items-center gap-1.5 rounded-sm focus-visible:outline-ring"
+                className="relative inline-flex cursor-help items-center rounded-sm align-middle focus-visible:outline-ring"
                 aria-label="항목 (발행 시 필수)"
               >
                 {labels.name}
                 <span
                   aria-hidden
-                  className="size-1.5 rotate-45 rounded-[1px] bg-primary"
+                  className="absolute left-full ml-1.5 size-1.5 rotate-45 rounded-[1px] bg-primary"
                 />
               </TooltipTrigger>
               <TooltipContent>
@@ -75,20 +76,14 @@ function ItemColumns() {
               </TooltipContent>
             </Tooltip>
           </TableHead>
-          <TableHead className="pl-3">{labels.description}</TableHead>
-          <TableHead className="pr-3 text-right">{labels.quantity}</TableHead>
-          <TableHead className="pr-3 text-right">{labels.days}</TableHead>
-          <TableHead className="pr-3 text-right">
-            {labels.unitPrice} (원)
-          </TableHead>
-          <TableHead className="pr-3 text-right">
-            {labels.amount} (원)
-          </TableHead>
-          <TableHead className="pl-3">{labels.note}</TableHead>
-          <TableHead className="px-0 text-center">
-            {quoteLabels.excluded}
-          </TableHead>
-          <TableHead className="text-center">
+          <TableHead>{labels.description}</TableHead>
+          <TableHead>{labels.quantity}</TableHead>
+          <TableHead>{labels.days}</TableHead>
+          <TableHead>{labels.unitPrice} (원)</TableHead>
+          <TableHead>{labels.amount} (원)</TableHead>
+          <TableHead>{labels.note}</TableHead>
+          <TableHead className="px-0">{quoteLabels.excluded}</TableHead>
+          <TableHead>
             <span className="sr-only">행 작업</span>
           </TableHead>
         </TableRow>
