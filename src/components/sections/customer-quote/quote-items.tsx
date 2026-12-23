@@ -1,5 +1,6 @@
 import { formatCurrency, formatNumber } from "@/lib/format"
 import { groupItems } from "@/lib/quote/group-items"
+import { itemColumns } from "@/lib/quote/item-columns"
 import { quoteLabels } from "@/lib/quote/labels"
 import type { CustomerQuote } from "@/lib/quote/types"
 
@@ -90,34 +91,18 @@ export function QuoteItems({ plan }: { plan: Plan }) {
         aria-label={quoteLabels.itemsHeading}
         className="hidden w-full table-fixed border-y border-t-2 border-t-primary text-left text-[13px] leading-5 md:table lg:text-sm [&_td]:px-1.5 [&_td]:py-2.5 lg:[&_td]:px-3 [&_th]:px-1.5 [&_th]:py-2.5 lg:[&_th]:px-3"
       >
-        <thead className="border-b bg-muted/75 text-muted-foreground [&_th]:font-semibold">
+        <thead className="border-b bg-muted/75 text-center text-muted-foreground [&_th]:font-semibold">
           <tr>
-            <th scope="col" className="w-[15%] text-left">
-              {labels.name}
-            </th>
-            <th scope="col" className="text-left">
-              {labels.description}
-            </th>
-            <th scope="col" className="w-[7%] text-right">
-              {labels.quantity}
-            </th>
-            <th scope="col" className="w-[7%] text-right">
-              {labels.days}
-            </th>
-            <th scope="col" className="w-[16%] text-right">
-              {labels.unitPrice}
-            </th>
-            <th scope="col" className="w-[17%] text-right">
-              {labels.amount}
-            </th>
-            <th scope="col" className="w-[15%] text-left">
-              {labels.note}
-            </th>
+            {itemColumns.map(({ key, width }) => (
+              <th key={key} scope="col" style={{ width: width + "%" }}>
+                {labels[key]}
+              </th>
+            ))}
           </tr>
         </thead>
         {groups.map(({ number, category, items }) => (
-          <tbody key={category} className="divide-y border-b">
-            <tr className="bg-accent/65 text-accent-foreground">
+          <tbody key={category} className="border-b align-middle">
+            <tr className="border-b bg-accent/65 text-accent-foreground">
               <th
                 colSpan={7}
                 scope="rowgroup"
@@ -129,21 +114,24 @@ export function QuoteItems({ plan }: { plan: Plan }) {
             </tr>
             {items.map(({ name, rows }) =>
               rows.map((row, index) => (
-                <tr key={index}>
+                <tr
+                  key={index}
+                  className="border-b border-dashed border-slate-300/80"
+                >
                   {index === 0 && (
                     <th
                       scope="row"
                       rowSpan={rows.length}
-                      className="border-r text-left font-medium whitespace-pre-wrap"
+                      className="text-left font-medium whitespace-pre-wrap"
                     >
                       {name}
                     </th>
                   )}
                   <td className="whitespace-pre-wrap">{row.description}</td>
-                  <td className="text-right">
+                  <td className="text-center">
                     {row.quantity !== null && formatNumber(row.quantity)}
                   </td>
-                  <td className="text-right">
+                  <td className="text-center">
                     {row.days !== null && formatNumber(row.days)}
                   </td>
                   <td className="text-right">
@@ -158,7 +146,7 @@ export function QuoteItems({ plan }: { plan: Plan }) {
                 </tr>
               ))
             )}
-            <tr className="bg-muted/45 text-right font-semibold">
+            <tr className="border-t bg-muted/45 text-right font-semibold">
               <th scope="row" colSpan={5} className="text-right font-medium">
                 {quoteLabels.categorySubtotal}
               </th>
@@ -179,7 +167,7 @@ export function QuoteItems({ plan }: { plan: Plan }) {
               <span className="sr-only">{labels.category} </span>
               {number}. {category}
             </h3>
-            <div className="divide-y">
+            <div className="divide-y divide-dashed divide-slate-300/80">
               {items.map(({ name, rows }, index) => (
                 <div key={index} className="px-4 py-3.5">
                   <h4 className="font-semibold whitespace-pre-wrap">

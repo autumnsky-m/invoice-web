@@ -3,22 +3,17 @@ import { StyleSheet, Text, View } from "@react-pdf/renderer"
 
 import { formatCurrency, formatNumber } from "@/lib/format"
 import { groupItems } from "@/lib/quote/group-items"
+import { itemColumns } from "@/lib/quote/item-columns"
 import { quoteLabels as labels } from "@/lib/quote/labels"
 import type { CustomerQuote } from "@/lib/quote/types"
 
 type Plan = CustomerQuote["plans"][number]
 type Item = Plan["items"][number]
 
-const fields = labels.item
-const columns = [
-  [fields.name, 15, "left"],
-  [fields.description, 23, "left"],
-  [fields.quantity, 7, "right"],
-  [fields.days, 7, "right"],
-  [fields.unitPrice, 15, "right"],
-  [fields.amount, 17, "right"],
-  [fields.note, 16, "left"],
-] as const
+const amountIndex = itemColumns.findIndex(({ key }) => key === "amount")
+const subtotalWidth = itemColumns
+  .slice(0, amountIndex)
+  .reduce((sum, column) => sum + column.width, 0)
 
 const styles = StyleSheet.create({
   table: { fontSize: 8.5, lineHeight: 1.38 },
@@ -30,6 +25,8 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
+    alignItems: "center",
+    textAlign: "center",
     fontWeight: 700,
     color: "#304059",
     backgroundColor: "#f2f5fa",
@@ -44,11 +41,14 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: 700,
   },
-  row: { flexDirection: "row", borderBottom: "0.5 solid #e3e7ef" },
+  row: { flexDirection: "row" },
+  separator: { borderTop: "0.65 dotted #cbd3e1" },
   subtotal: {
     flexDirection: "row",
+    alignItems: "center",
     backgroundColor: "#f6f8fc",
     fontWeight: 700,
+    borderTop: "0.6 solid #d9e0ea",
     borderBottom: "0.6 solid #d9e0ea",
     marginBottom: 6,
   },
@@ -61,46 +61,64 @@ function numeric(value: number | null, format = formatNumber) {
 function DetailRow({
   row,
   first,
+  last,
   heading,
   subtotal,
 }: {
   row: Item
   first: boolean
+  last: boolean
   heading?: ReactNode
   subtotal?: ReactNode
 }) {
-  const cells = [
-    first ? row.name : "",
-    row.description,
-    numeric(row.quantity),
-    numeric(row.days),
-    numeric(row.unitPrice, formatCurrency),
-    numeric(row.amount, formatCurrency) +
+  const cells = {
+    name: first ? row.name : "",
+    description: row.description,
+    quantity: numeric(row.quantity),
+    days: numeric(row.days),
+    unitPrice: numeric(row.unitPrice, formatCurrency),
+    amount:
+      numeric(row.amount, formatCurrency) +
       (row.excluded ? "\n" + labels.excluded : ""),
-    row.note,
-  ]
+    note: row.note,
+  }
   // 한 쪽보다 긴 내역은 여러 쪽에 걸쳐 표시하고 보통 길이의 행은 함께 넘깁니다.
-  const long = [...cells, row.category].some(
+  const long = [...Object.values(cells), row.category].some(
     (value) => value.length > 240 || value.split("\n").length > 24
   )
   return (
-    <View wrap={long}>
+    // 마지막 품목과 소계 뒤에 총계 영역이 들어갈 여유를 둡니다.
+    <View
+      style={styles.table}
+      wrap={long}
+      minPresenceAhead={last && !long ? 115 : 0}
+    >
       {heading}
-      <View style={styles.row}>
-        {columns.map(([label, width, textAlign], i) => (
+      {!heading && (
+        <View
+          style={[
+            styles.separator,
+            { marginLeft: first ? 0 : itemColumns[0].width + "%" },
+          ]}
+        />
+      )}
+      <View
+        style={[styles.row, { alignItems: long ? "flex-start" : "center" }]}
+      >
+        {itemColumns.map(({ key, width, align }) => (
           <Text
-            key={label}
+            key={key}
             style={[
               styles.column,
               {
                 width: width + "%",
-                textAlign,
-                paddingLeft: i === 6 ? 9 : 4,
-                fontWeight: i === 0 || i === 5 ? 700 : 400,
+                textAlign: align,
+                paddingLeft: key === "note" ? 9 : 4,
+                fontWeight: key === "name" || key === "amount" ? 700 : 400,
               },
             ]}
           >
-            {cells[i]}
+            {cells[key]}
           </Text>
         ))}
       </View>
@@ -109,12 +127,18 @@ function DetailRow({
   )
 }
 
-export function ItemTable({ plan }: { plan: Plan }) {
+export function ItemTable({
+  plan,
+  children,
+}: {
+  plan: Plan
+  children: ReactNode
+}) {
   const groups = groupItems(plan.items)
   const amounts = plan.amounts.categorySubtotals
   return (
-    <View style={styles.table}>
-      <View fixed>
+    <View>
+      <View fixed style={styles.table}>
         <View style={styles.heading}>
           <Text style={{ fontWeight: 700, fontSize: 11.5 }}>
             {labels.itemsHeading}
@@ -122,19 +146,9 @@ export function ItemTable({ plan }: { plan: Plan }) {
           <Text style={{ color: "#5b687e" }}>{labels.introduction}</Text>
         </View>
         <View style={styles.header}>
-          {columns.map(([label, width, textAlign]) => (
-            <Text
-              key={label}
-              style={[
-                styles.column,
-                {
-                  width: width + "%",
-                  textAlign,
-                  paddingLeft: label === fields.note ? 9 : 4,
-                },
-              ]}
-            >
-              {label}
+          {itemColumns.map(({ key, width }) => (
+            <Text key={key} style={[styles.column, { width: width + "%" }]}>
+              {labels.item[key]}
             </Text>
           ))}
         </View>
@@ -147,31 +161,45 @@ export function ItemTable({ plan }: { plan: Plan }) {
         )
         const subtotal = (
           <View style={styles.subtotal} wrap={category.length > 240}>
-            <Text style={[styles.column, { width: "67%", textAlign: "right" }]}>
+            <Text
+              style={[
+                styles.column,
+                { width: subtotalWidth + "%", textAlign: "right" },
+              ]}
+            >
               {category} {labels.categorySubtotal}
             </Text>
-            <Text style={[styles.column, { width: "17%", textAlign: "right" }]}>
+            <Text
+              style={[
+                styles.column,
+                {
+                  width: itemColumns[amountIndex].width + "%",
+                  textAlign: "right",
+                },
+              ]}
+            >
               {formatCurrency(amounts[groupIndex].amount)}
             </Text>
           </View>
         )
         // 구분은 첫 내역, 소계는 마지막 내역과 같은 쪽에 배치합니다.
         return items.flatMap(({ rows }, i) =>
-          rows.map((row, j) => (
-            <DetailRow
-              key={`${groupIndex}-${i}-${j}`}
-              row={row}
-              first={j === 0}
-              heading={i === 0 && j === 0 ? heading : undefined}
-              subtotal={
-                i === items.length - 1 && j === rows.length - 1
-                  ? subtotal
-                  : undefined
-              }
-            />
-          ))
+          rows.map((row, j) => {
+            const lastInGroup = i === items.length - 1 && j === rows.length - 1
+            return (
+              <DetailRow
+                key={`${groupIndex}-${i}-${j}`}
+                row={row}
+                first={j === 0}
+                last={lastInGroup && groupIndex === groups.length - 1}
+                heading={i === 0 && j === 0 ? heading : undefined}
+                subtotal={lastInGroup ? subtotal : undefined}
+              />
+            )
+          })
         )
       })}
+      {children}
     </View>
   )
 }

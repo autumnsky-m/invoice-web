@@ -13,6 +13,7 @@ import {
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format"
 import { quoteLabels as labels } from "@/lib/quote/labels"
 import type { CustomerQuote } from "@/lib/quote/types"
+import { pngPrefix } from "@/lib/supplier-images"
 
 import { family } from "./fonts"
 import { ItemTable } from "./item-table"
@@ -41,7 +42,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff1dc",
     padding: "4 8",
     borderRadius: 4,
-    marginLeft: 10,
   },
   banner: {
     flexDirection: "row",
@@ -117,35 +117,42 @@ function Details({ rows, width }: { rows: [string, string][]; width: number }) {
     ))
 }
 
+// 저장 시 검증된 PNG의 실제 비율로 공간을 잡아 세로형 로고 옆에 빈칸이 남지 않게 합니다.
+function logoSize(source: string) {
+  const header = Buffer.from(
+    source.slice(pngPrefix.length, pngPrefix.length + 32),
+    "base64"
+  )
+  const width = header.readUInt32BE(16)
+  const height = header.readUInt32BE(20)
+  const scale = Math.min(84 / width, 30 / height)
+  return { width: width * scale, height: height * scale }
+}
+
 function Overview({ quote, plan }: Props) {
   const s = quote.supplier
   const fields = labels.supplier
   return (
     <>
-      <View style={styles.row} wrap={false}>
-        <View style={styles.row}>
+      <View style={[styles.row, { minHeight: 30 }]} wrap={false}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           {quote.images?.logo && (
             <PdfImage
               src={quote.images.logo}
-              style={{
-                width: 84,
-                height: 30,
-                objectFit: "contain",
-                marginRight: 12,
-              }}
+              style={logoSize(quote.images.logo)}
             />
           )}
           <Text style={styles.title}>{labels.heading}</Text>
         </View>
-        <View style={styles.row}>
-          <Text style={styles.label}>
-            {labels.issueDate} {formatDate(quote.issueDate)}
-          </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           {quote.isExpired && (
             <Text style={styles.badge}>
               {labels.status.expired} · {formatDate(quote.expiresOn)}
             </Text>
           )}
+          <Text style={[styles.label, { paddingTop: 3 }]}>
+            {labels.issueDate} {formatDate(quote.issueDate)}
+          </Text>
         </View>
       </View>
       <View style={styles.banner}>
@@ -240,7 +247,7 @@ function Overview({ quote, plan }: Props) {
   )
 }
 
-function Totals({ quote, plan }: Props) {
+function Totals({ quote, plan, wrap }: Props & { wrap: boolean }) {
   const { amounts } = plan
   const showFee = quote.managementRate > 0
   const { formula } = labels
@@ -259,10 +266,7 @@ function Totals({ quote, plan }: Props) {
     amounts.profit,
   ])
   return (
-    <View
-      style={styles.bottom}
-      wrap={quote.notice.length > 240 || quote.notice.split("\n").length > 12}
-    >
+    <View style={styles.bottom} wrap={wrap}>
       <View style={{ flex: 1 }}>
         {quote.notice.trim() !== "" && (
           <View style={styles.note}>
@@ -316,12 +320,16 @@ function pageCounter({
 }
 
 export function renderQuotePdf(quote: CustomerQuote, plan: Plan) {
+  // 여러 쪽에 걸친 안내문에는 품목표 머리글을 반복하지 않습니다.
+  const longNotice =
+    quote.notice.length > 240 || quote.notice.split("\n").length > 12
+  const totals = <Totals quote={quote} plan={plan} wrap={longNotice} />
   return renderToBuffer(
     <Document title={labels.heading} language="ko">
       <Page size="A4" style={styles.page}>
         <Overview quote={quote} plan={plan} />
-        <ItemTable plan={plan} />
-        <Totals quote={quote} plan={plan} />
+        <ItemTable plan={plan}>{!longNotice && totals}</ItemTable>
+        {longNotice && totals}
         <View fixed style={[styles.row, styles.footer]}>
           <Text style={{ lineHeight: "11pt" }}>
             {labels.heading} / {quote.documentNumber}
