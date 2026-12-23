@@ -14,8 +14,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
-✅ 작업 완료 체크리스트
-npm run check-all   # 모든 검사 통과 확인
-npm run build       # 빌드 성공 확인
-💡 상세 규칙은 위 개발 가이드 문서들을 참조하세요
 <!-- END:nextjs-agent-upgrade -->
