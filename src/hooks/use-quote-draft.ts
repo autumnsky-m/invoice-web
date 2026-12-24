@@ -22,7 +22,24 @@ const draftChannel = "invoice:trash"
 // 저장 공간 부족으로 메모리만 쓴 복구본도 화면을 떠난 뒤 정리할 수 있게 합니다.
 const fallbackRemovers = new Map<string, () => void>()
 
-export function clearQuoteDrafts(ids: string[]) {
+export function clearQuoteDrafts(ids?: string[]) {
+  if (!ids) {
+    // 먼저 이 탭의 예약된 쓰기를 취소한 다음 디스크·메모리 복구본을 지웁니다.
+    window.dispatchEvent(new Event("invoice:logout"))
+    for (const remove of fallbackRemovers.values()) remove()
+    fallbackRemovers.clear()
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(quoteDraftKey(""))) localStorage.removeItem(key)
+      }
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith("quote-project:")) sessionStorage.removeItem(key)
+      }
+    } catch {
+      // 저장소 차단 시에도 로그아웃을 완료합니다.
+    }
+    return
+  }
   if (!ids.length) return
   for (const id of ids) {
     const key = quoteDraftKey(id)
@@ -131,6 +148,15 @@ export function useQuoteDraft(
   })
   const write = useDebounceCallback(persist, 350)
 
+  useEffect(() => {
+    function cancelDraft() {
+      moved.current = true
+      write.cancel()
+    }
+    window.addEventListener("invoice:logout", cancelDraft)
+    return () => window.removeEventListener("invoice:logout", cancelDraft)
+  }, [write])
+
   // 다른 탭이 옮긴 직후 대기 중인 입력이 복구본을 다시 만들지 않도록 합니다.
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return
@@ -188,6 +214,7 @@ export function useQuoteDraft(
 
   return {
     recovery,
+    persist,
     clear,
     discard,
     restore,

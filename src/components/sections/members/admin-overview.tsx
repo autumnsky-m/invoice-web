@@ -2,7 +2,6 @@
 
 import {
   ArrowRight,
-  ArrowRightLeft,
   ChevronRight,
   Clock3,
   ShieldCheck,
@@ -12,7 +11,7 @@ import {
 import Link from "next/link"
 
 import { MemberAvatar } from "@/components/common/member-avatar"
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
+import { useAdminDirectory } from "@/components/providers/admin-provider"
 import { formatDate } from "@/lib/format"
 import { filterMembers } from "@/lib/members"
 import { cn } from "@/lib/utils"
@@ -47,7 +46,7 @@ const metrics = [
 ] as const
 
 export function AdminOverview() {
-  const { members, transfer } = useMemberPreview()
+  const { members } = useAdminDirectory()
   const pending = filterMembers(members, "pending", "")
   return (
     <div className="grid grid-cols-1 gap-5 sm:gap-6">
@@ -95,16 +94,20 @@ export function AdminOverview() {
           )
         })}
       </div>
-      {transfer?.status === "pending" && (
-        <Link
-          href="/admin/roles"
-          className="flex items-center gap-3 rounded-xl border border-primary/20 bg-accent/60 p-4 text-sm font-medium text-primary"
-        >
-          <ArrowRightLeft className="size-4" aria-hidden />
-          대표 관리자 이관 수락을 기다리고 있습니다.
-          <ChevronRight className="ml-auto size-4" aria-hidden />
-        </Link>
-      )}
+      <Link
+        href="/account/mfa"
+        className="flex items-center gap-3 rounded-xl border bg-card p-4 text-sm hover:border-primary/40"
+      >
+        <ShieldCheck className="size-5 shrink-0 text-primary" aria-hidden />
+        <span className="grow leading-6 break-keep">
+          <strong className="mr-2 font-semibold">Google OTP 관리</strong>
+          <span className="text-muted-foreground">
+            휴대폰을 분실해도 인증할 수 있도록 Google OTP 예비 기기를 등록해
+            두세요.
+          </span>
+        </span>
+        <ChevronRight className="size-4 shrink-0" aria-hidden />
+      </Link>
       <section className="rounded-2xl border bg-card px-4 shadow-xs sm:px-6">
         <div className="flex items-center justify-between gap-2 border-b py-5">
           <h2 className="text-lg font-bold tracking-tight">

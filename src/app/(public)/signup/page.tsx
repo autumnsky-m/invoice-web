@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation"
+import { emailAuthEnabled } from "@/config/auth"
 import type { Metadata } from "next"
 
 import { SignupForm } from "@/components/forms/auth-signup-form"
@@ -10,6 +12,7 @@ import {
 export const metadata: Metadata = { title: "회원가입" }
 
 export default function SignupPage() {
+  if (!emailAuthEnabled) notFound()
   return (
     <AuthFrame
       title="회원가입"

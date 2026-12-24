@@ -1,12 +1,14 @@
 import { ArrowRightLeft } from "lucide-react"
-import type { Ref } from "react"
+import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
+import type { AccountState } from "@/lib/auth/account"
+import { RoleDialog, type Decision } from "./role-dialog"
 
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { formatKoreaDateTime } from "@/lib/format"
-import { getActorName } from "@/lib/members"
-import type { OwnershipTransfer, RoleCommand } from "@/lib/ownership"
+
+import type { OwnershipTransfer } from "@/lib/ownership"
 import { cn } from "@/lib/utils"
 
 const states = {
@@ -18,28 +20,34 @@ const states = {
 } satisfies Record<OwnershipTransfer["status"], [string, string]>
 
 export function TransferNotice({
-  ref,
-  onAction,
+  transfer,
+  verified,
+  rechecked,
+  partner,
 }: {
-  ref: Ref<HTMLElement>
-  onAction: (command: RoleCommand, trigger: HTMLElement) => void
+  transfer: NonNullable<AccountState["transfer"]>
+  verified: boolean
+  rechecked: boolean
+  partner?: { name: string; email: string }
 }) {
-  const { viewer, members, transfer } = useMemberPreview()
-  if (!transfer) return null
-  const { id, fromId, toId, requestedAt, expiresAt, status } = transfer
-  const sender = viewer.id === fromId
-  if (!sender && viewer.id !== toId) return null
-
-  const partnerId = sender ? toId : fromId
-  const partner = members.find((member) => member.id === partnerId)
+  const [action, setAction] = useState<Decision | null>(null)
+  const { id, sender, requestedAt, expiresAt, status } = transfer
   const pending = status === "pending"
   const [label, color] = states[status]
   const expires = pending || status === "expired"
   const endTime = transfer.resolvedAt ?? expiresAt
+  const router = useRouter()
+  useEffect(() => {
+    if (!pending || sender) return
+    const timer = setTimeout(
+      () => router.refresh(),
+      Math.max(1000, Date.parse(expiresAt) - Date.now() + 50)
+    )
+    return () => clearTimeout(timer)
+  }, [pending, sender, expiresAt, router])
 
   return (
     <section
-      ref={ref}
       tabIndex={-1}
       aria-label="대표 관리자 이관"
       className={cn(
@@ -74,7 +82,7 @@ export function TransferNotice({
           </span>
           <span className="font-semibold">
             {sender
-              ? getActorName(members, partnerId)
+              ? (partner?.name ?? "삭제된 회원")
               : status === "accepted"
                 ? "이전 대표 관리자"
                 : "대표 관리자"}
@@ -114,12 +122,7 @@ export function TransferNotice({
               type="button"
               size="lg"
               variant="outline"
-              onClick={(event) =>
-                onAction(
-                  { action: "cancel", transferId: id },
-                  event.currentTarget
-                )
-              }
+              onClick={() => setAction("cancel")}
             >
               요청 취소
             </Button>
@@ -129,30 +132,29 @@ export function TransferNotice({
                 type="button"
                 size="lg"
                 variant="outline"
-                onClick={(event) =>
-                  onAction(
-                    { action: "reject", transferId: id },
-                    event.currentTarget
-                  )
-                }
+                onClick={() => setAction("decline")}
               >
                 거절
               </Button>
               <Button
                 type="button"
                 size="lg"
-                onClick={(event) =>
-                  onAction(
-                    { action: "accept", transferId: id },
-                    event.currentTarget
-                  )
-                }
+                onClick={() => setAction("accept")}
               >
                 수락
               </Button>
             </>
           )}
         </div>
+      )}
+      {action && (
+        <RoleDialog
+          id={id}
+          action={action}
+          verified={verified}
+          rechecked={rechecked}
+          onClose={() => setAction(null)}
+        />
       )}
     </section>
   )

@@ -1,15 +1,17 @@
 import type { Metadata } from "next"
-import { redirect } from "next/navigation"
+import { notFound } from "next/navigation"
 
 import { ResetPasswordForm } from "@/components/forms/auth-password-forms"
 import { OperatorPageHeader } from "@/components/layout/operator-page-header"
 import { AuthLink } from "@/components/sections/auth/auth-frame"
-import { getPreviewAccount } from "@/lib/mock/members"
+import { emailAuthEnabled } from "@/config/auth"
+import { requireMember } from "@/lib/auth/session"
 
 export const metadata: Metadata = { title: "비밀번호 변경" }
 
-export default function ChangePasswordPage() {
-  if (!getPreviewAccount().hasPassword) redirect("/account/settings")
+export default async function ChangePasswordPage() {
+  if (!emailAuthEnabled) notFound()
+  await requireMember()
 
   return (
     <>

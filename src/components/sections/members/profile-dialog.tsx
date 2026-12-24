@@ -6,7 +6,7 @@ import { useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
+import { saveProfile } from "@/lib/auth/lifecycle"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,15 +24,21 @@ import { profileSchema } from "@/lib/validations/auth"
 
 import { ProfilePhotoEditor } from "./profile-photo-editor"
 
-function ProfileForm({ onSaved }: { onSaved: () => void }) {
-  const { viewer, saveProfile } = useMemberPreview()
+type Profile = { name: string; signupName: string; photo: string | null }
+function ProfileForm({
+  onSaved,
+  viewer,
+}: {
+  onSaved: () => void
+  viewer: Profile
+}) {
   const [photo, setPhoto] = useState(viewer.photo)
   const [busy, setBusy] = useState(false)
   const {
     control,
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(profileSchema),
     defaultValues: { name: viewer.name },
@@ -42,12 +48,18 @@ function ProfileForm({ onSaved }: { onSaved: () => void }) {
     <form
       className="grid min-w-0 gap-5"
       noValidate
-      onSubmit={handleSubmit((values) => {
+      onSubmit={handleSubmit(async (values) => {
         if (busy) return
-        saveProfile({ name: values.name, photo })
+        const error = await saveProfile(
+          values.name,
+          photo === viewer.photo ? undefined : photo
+        )
+        if (error) {
+          toast.error(error)
+          return
+        }
         onSaved()
         toast.success("프로필을 변경했습니다.", {
-          description: "이 탭의 미리보기에만 반영됩니다.",
           position: "top-center",
           duration: 2000,
         })
@@ -89,15 +101,15 @@ function ProfileForm({ onSaved }: { onSaved: () => void }) {
         >
           취소
         </DialogClose>
-        <Button type="submit" size="lg" disabled={busy}>
-          프로필 저장
+        <Button type="submit" size="lg" disabled={busy || isSubmitting}>
+          {isSubmitting ? "저장 중…" : "프로필 저장"}
         </Button>
       </DialogFooter>
     </form>
   )
 }
 
-export function ProfileDialog() {
+export function ProfileDialog({ viewer }: { viewer: Profile }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -107,7 +119,7 @@ export function ProfileDialog() {
             type="button"
             variant="outline"
             size="lg"
-            className="w-full rounded-[10px] sm:w-auto xl:w-full"
+            className="w-full rounded-[10px] sm:w-auto"
           />
         }
       >
@@ -127,7 +139,7 @@ export function ProfileDialog() {
             변경되지 않습니다.
           </DialogDescription>
         </DialogHeader>
-        {open && <ProfileForm onSaved={() => setOpen(false)} />}
+        {open && <ProfileForm viewer={viewer} onSaved={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   )

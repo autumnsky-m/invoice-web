@@ -14,7 +14,7 @@ import {
   withdrawnName,
   type Member,
 } from "./members"
-import { previewMembers } from "./mock/members"
+import { previewMembers } from "../../tests/member-fixture"
 import { applyRoleCommand } from "./ownership"
 
 const [owner, active, , pending, , stopped, denied, former, manager] =

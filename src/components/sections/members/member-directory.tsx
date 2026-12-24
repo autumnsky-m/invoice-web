@@ -1,10 +1,14 @@
 "use client"
 
 import { ChevronDown, Search, Users, X } from "lucide-react"
-import { useRef, useState } from "react"
+import { useRef, useState, useTransition } from "react"
+import { changeMember } from "@/lib/auth/lifecycle"
+import { RoleDialog, RecheckNotice } from "./role-dialog"
+import { TransferNotice } from "./transfer-notice"
+import { reviewMembership } from "@/lib/auth/review"
 import { toast } from "sonner"
 
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
+import { useAdminDirectory } from "@/components/providers/admin-provider"
 import {
   AlertDialog,
   AlertDialogHeader,
@@ -21,20 +25,17 @@ import {
   actionLabels,
   roleLabels,
   statusLabels,
-  type DirectoryAction,
   type MemberRole,
+  type RoleAction,
   canManageMembers,
   filterMembers,
   type Member,
   type MemberAction,
   type MemberStatus,
 } from "@/lib/members"
-import type { RoleCommand } from "@/lib/ownership"
 import { cn } from "@/lib/utils"
 
 import { MemberTable } from "./member-table"
-import { RoleDialog } from "./role-dialog"
-import { TransferNotice } from "./transfer-notice"
 
 const filters = [
   "all",
@@ -45,15 +46,14 @@ const filters = [
   "withdrawn",
 ] as const
 const explanations = {
+  remove:
+    "이름, 사진과 서비스 로그인 계정을 삭제합니다. 회사 견적과 공유 링크, 익명 처리 이력은 유지됩니다. 재활성화할 수 없으며 탈퇴 표시는 30일 뒤 사라집니다.",
+  purge:
+    "거절된 신청과 서비스 로그인 계정을 즉시 영구 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
   approve: "이 회원은 회사의 모든 견적과 공급자 정보를 관리할 수 있게 됩니다.",
-  reject:
-    "이 신청자는 회사 자료에 접근할 수 없습니다. 신청 정보는 거절 후 30일이 지나면 자동으로 영구 삭제됩니다.",
+  reject: "신청자는 가입 상태 화면에서 거절 결과를 확인할 수 있습니다.",
   suspend:
     "이 회원의 업무 화면 접근을 차단합니다. 작성한 견적은 그대로 유지됩니다.",
-  remove:
-    "즉시 탈퇴 처리하고 이름, 사진, 이메일과 로그인 연결을 삭제합니다. 재활성화할 수 없습니다. 30일 후 회원 목록에서도 영구 삭제됩니다. 회사 견적과 공유 링크, 익명 처리 이력은 유지됩니다.",
-  purge:
-    "가입 신청 정보와 로그인 연결을 지금 영구 삭제합니다. 복구할 수 없습니다. 회사 견적과 공유 링크, 익명 처리 이력은 유지됩니다.",
   reactivate:
     "이 회원이 다시 회사의 모든 견적과 공급자 정보를 관리할 수 있게 됩니다.",
 }
@@ -67,16 +67,21 @@ export function MemberDirectory({
   adminsOnly?: boolean
   initialStatus?: MemberStatus | "all"
 }) {
-  const { viewer, members, review, transfer } = useMemberPreview()
+  const { viewer, members, transfer, rechecked } = useAdminDirectory()
+  const [roleTarget, setRoleTarget] = useState<{
+    id: string
+    action: RoleAction
+  } | null>(null)
+  const roleMember = roleTarget && members.find((m) => m.id === roleTarget.id)
   const [role, setRole] = useState<MemberRole | "all" | "admins">(
     adminsOnly ? "admins" : "all"
   )
-  const [command, setCommand] = useState<RoleCommand | null>(null)
+  const [pending, start] = useTransition()
   const [filter, setFilter] = useState<MemberStatus | "all">(initialStatus)
   const [term, setTerm] = useState("")
   const [selection, setSelected] = useState<{
     id: string
-    action: DirectoryAction
+    action: keyof typeof explanations
   } | null>(null)
   const target =
     selection && members.find((member) => member.id === selection.id)
@@ -85,7 +90,6 @@ export function MemberDirectory({
   const input = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
   const cancel = useRef<HTMLButtonElement>(null)
-  const notice = useRef<HTMLElement>(null)
   const matching = filterMembers(
     role === "admins" ? members.filter((m) => m.role !== "member") : members,
     rolesOnly ? "approved" : "all",
@@ -99,64 +103,40 @@ export function MemberDirectory({
 
   if (!canManageMembers(viewer)) return null
 
-  function askRole(next: RoleCommand, button: HTMLElement) {
-    trigger.current = button
-    setCommand(next)
-  }
   function ask(member: Member, action: MemberAction, button: HTMLElement) {
     if (
       action === "promote" ||
       action === "demote" ||
       action === "requestTransfer"
     ) {
-      askRole({ action, memberId: member.id }, button)
+      setRoleTarget({ id: member.id, action })
       return
     }
     trigger.current = button
     setSelected({ id: member.id, action })
   }
   function confirm() {
-    if (!selected) return
+    if (!selected || pending) return
     const { member, action } = selected
-    if (!review(member.id, action)) {
+    start(async () => {
+      const result =
+        action === "remove" || action === "purge"
+          ? await changeMember(action, member.id, true)
+          : await reviewMembership(member.id, action)
       setSelected(null)
-      toast.error("회원 상태가 변경되었습니다. 목록을 다시 확인해 주세요.")
-      return
-    }
-    toast.success(
-      action === "remove"
-        ? "회원을 삭제하고 탈퇴 처리했습니다."
-        : action === "purge"
-          ? "가입 신청 정보를 영구 삭제했습니다."
-          : `${actionLabels[action]} 처리했습니다.`,
-      {
-        description: "화면 예시이며 실제 계정 변경이나 메일 발송은 없습니다.",
-      }
-    )
-    setSelected(null)
-  }
-
-  function closeRole(changed = false) {
-    const showNotice =
-      changed &&
-      command &&
-      ("transferId" in command ||
-        command.action === "requestTransfer" ||
-        (command.action === "demote" &&
-          transfer?.status === "pending" &&
-          transfer.toId === command.memberId))
-    setCommand(null)
-    // 처리한 행이 필터에서 사라지거나 요청 버튼이 없어지는 경우에도 다음 조작을 이어 갑니다.
-    requestAnimationFrame(() => {
-      if (showNotice && notice.current) {
-        notice.current.focus()
-        notice.current.scrollIntoView({ block: "nearest" })
-      } else if (!trigger.current?.isConnected) {
-        input.current?.focus()
-      }
+      if (result === "ok")
+        toast.success(`${actionLabels[action]} 처리했습니다.`)
+      else if (result === "queued")
+        toast.info(
+          "회원 접근을 차단했습니다. 남은 개인정보 삭제를 자동으로 재시도합니다."
+        )
+      else if (result === "failed")
+        toast.error(
+          "저장 결과를 확인하지 못했습니다. 새로고침 후 상태를 확인해 주세요."
+        )
+      else toast.error("회원 상태가 변경되었습니다. 목록을 다시 확인해 주세요.")
     })
   }
-
   function clear() {
     setTerm("")
     input.current?.focus()
@@ -224,10 +204,18 @@ export function MemberDirectory({
         </div>
         {rolesOnly ? (
           <>
-            <TransferNotice ref={notice} onAction={askRole} />
+            <RecheckNotice rechecked={rechecked} />
+            {transfer && (
+              <TransferNotice
+                transfer={transfer}
+                verified
+                rechecked={rechecked}
+                partner={members.find((m) => m.id === transfer.recipient)}
+              />
+            )}
             <p className="text-sm leading-6 break-keep text-muted-foreground">
-              이용 중인 회원만 표시합니다. 관리자로 지정하면 대표 관리자 이관을
-              요청할 수 있습니다. 회원 관리는 대표 관리자만 할 수 있습니다.
+              관리자로 지정한 회원에게 대표 관리자 이관을 요청할 수 있습니다.
+              권한 변경과 이관 요청에는 Google 본인 확인이 필요합니다.
             </p>
           </>
         ) : (
@@ -277,7 +265,6 @@ export function MemberDirectory({
             members={filtered}
             allMembers={members}
             viewer={viewer}
-            transferPending={transfer?.status === "pending"}
             onAction={ask}
           />
         ) : (
@@ -302,19 +289,19 @@ export function MemberDirectory({
           </div>
         )}
       </div>
-      {command && (
+      {roleTarget && roleMember && (
         <RoleDialog
-          command={command}
-          onClose={closeRole}
-          returnFocus={() =>
-            trigger.current?.isConnected ? trigger.current : input.current
-          }
+          id={roleMember.id}
+          name={roleMember.name + " · " + roleMember.email}
+          action={roleTarget.action}
+          rechecked={rechecked}
+          onClose={() => setRoleTarget(null)}
         />
       )}
       <AlertDialog
         open={!!selected}
         onOpenChange={(open) => {
-          if (!open) setSelected(null)
+          if (!open && !pending) setSelected(null)
         }}
       >
         <AlertDialogContent
@@ -328,39 +315,31 @@ export function MemberDirectory({
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle className="text-lg font-bold">
-                  {selected.action === "remove"
-                    ? "회원을 삭제할까요?"
-                    : selected.action === "purge"
-                      ? "가입 신청을 영구 삭제할까요?"
-                      : `${actionLabels[selected.action]} 처리할까요?`}
+                  {actionLabels[selected.action]} 처리할까요?
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-left leading-6 break-keep">
                   <span className="mb-2 block font-semibold wrap-anywhere text-foreground">
                     {selected.member.name} · {selected.member.email}
                   </span>
                   {explanations[selected.action]}
-                  <span className="mt-2 block text-xs">
-                    예시 데이터에만 반영되며 실제 메일은 발송되지 않습니다.
-                  </span>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter className="flex-row justify-end">
-                <AlertDialogCancel ref={cancel} size="lg">
+                <AlertDialogCancel ref={cancel} size="lg" disabled={pending}>
                   취소
                 </AlertDialogCancel>
                 <AlertDialogAction
                   variant={
                     selected.action === "reject" ||
-                    selected.action === "suspend" ||
-                    selected.action === "remove" ||
-                    selected.action === "purge"
+                    ["suspend", "remove", "purge"].includes(selected.action)
                       ? "destructive"
                       : "default"
                   }
                   size="lg"
+                  disabled={pending}
                   onClick={confirm}
                 >
-                  {actionLabels[selected.action]}
+                  {pending ? "처리 중…" : actionLabels[selected.action]}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>

@@ -6,6 +6,7 @@ import type { NextConfig } from "next"
  * 필요하면 node_modules/next/dist/docs/app/guides/content-security-policy.md를 참고해 추가하세요.
  */
 const securityHeaders = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
   // 응답의 Content-Type을 브라우저가 임의로 추측하지 않도록 함 (MIME 스니핑 방지)
   { key: "X-Content-Type-Options", value: "nosniff" },
   // 다른 사이트로 이동할 때 주소 전체 대신 도메인만 전달
@@ -25,8 +26,10 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/q/*/pdf": ["./assets/fonts/pretendard/*"],
   },
-  // 복사한 고객 링크의 토큰이 개발 서버 요청 기록에 남지 않도록 합니다.
-  logging: { incomingRequests: { ignore: [/^\/q\//] } },
+  // 고객 링크의 토큰과 로그인 복귀 코드가 개발 서버 요청 기록에 남지 않도록 합니다.
+  logging: {
+    incomingRequests: { ignore: [/^\/q\//, /^\/auth\//, /^\/account\/mfa/] },
+  },
   // <Link href>·router.push의 주소를 실제 페이지 목록과 대조해 타입 검사
   typedRoutes: true,
   // 응답 헤더에서 "X-Powered-By: Next.js" 제거 (서버 정보 노출 방지)
@@ -43,7 +46,14 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       {
-        source: "/q/:path*",
+        source: "/account/mfa",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
+        source: "/:scope(q|auth)/:path*",
         headers: [
           { key: "Cache-Control", value: "private, no-store" },
           { key: "Referrer-Policy", value: "no-referrer" },

@@ -26,7 +26,10 @@ export function memberEvents(
       }
       const event = {
         ...entry,
-        actor: getActorName(members, entry.byId),
+        actor:
+          entry.action === "setup"
+            ? "초기 설정"
+            : getActorName(members, entry.byId),
         targets: [name],
       }
       events.push(event)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { previewMembers } from "./mock/members"
+import { previewMembers } from "../../tests/member-fixture"
 import {
   availableActions,
   canWithdraw,

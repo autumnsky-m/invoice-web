@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation"
+import { emailAuthEnabled } from "@/config/auth"
 import { MailCheck } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -9,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button"
 export const metadata: Metadata = { title: "이메일 인증 안내" }
 
 export default function VerifyEmailPage() {
+  if (!emailAuthEnabled) notFound()
   return (
     <AuthFrame
       title="이메일 인증 안내"

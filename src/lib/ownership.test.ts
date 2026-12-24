@@ -9,7 +9,7 @@ import {
   withdrawMember,
   type WithdrawalMethod,
 } from "./members"
-import { previewMembers } from "./mock/members"
+import { previewMembers } from "../../tests/member-fixture"
 import {
   applyRoleCommand,
   reconcileTransfer,

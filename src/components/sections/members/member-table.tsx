@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 
 import { GoogleMark } from "@/components/common/google-mark"
 import { MemberAvatar } from "@/components/common/member-avatar"
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
+import { useAdminDirectory } from "@/components/providers/admin-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -42,7 +42,6 @@ interface MemberTableProps {
   members: Member[]
   allMembers: Member[]
   viewer: Member
-  transferPending: boolean
   onAction: (member: Member, action: MemberAction, trigger: HTMLElement) => void
 }
 
@@ -55,7 +54,7 @@ const statusStyles = {
 }
 
 function MemberDates({ member }: { member: Member }) {
-  const { now } = useMemberPreview()
+  const { now } = useAdminDirectory()
   const schedule = removalSchedule(member, now)
   if (!schedule)
     return member.status === "withdrawn" ? null : (
@@ -67,7 +66,7 @@ function MemberDates({ member }: { member: Member }) {
           신청일
         </span>
         <time dateTime={member.requestedAt} className="tabular-nums">
-          {formatDate(member.requestedAt, "yyyy. MM. dd.")}
+          {formatDate(koreaDate(new Date(member.requestedAt)), "yyyy. MM. dd.")}
         </time>
       </div>
     )
@@ -200,7 +199,9 @@ function MemberHistory({
             )}
             <p className="text-muted-foreground">
               <span className="sr-only">처리자 </span>
-              {getActorName(allMembers, byId)}
+              {action === "setup"
+                ? "초기 설정"
+                : getActorName(allMembers, byId)}
             </p>
             <time
               dateTime={at}
@@ -221,14 +222,11 @@ function MemberControls({
   member,
   viewer,
   rolesOnly,
-  transferPending,
   onAction,
-}: Pick<
-  MemberTableProps,
-  "rolesOnly" | "viewer" | "transferPending" | "onAction"
-> & {
+}: Pick<MemberTableProps, "rolesOnly" | "viewer" | "onAction"> & {
   member: Member
 }) {
+  const { transfer } = useAdminDirectory()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
   if (member.id === viewer.id) {
@@ -239,38 +237,23 @@ function MemberControls({
     )
   }
 
-  const actions = availableActions(member, viewer, transferPending).filter(
+  const actions = availableActions(
+    member,
+    viewer,
+    transfer?.status === "pending"
+  ).filter(
     (action) =>
-      rolesOnly ===
-      (action === "promote" ||
-        action === "demote" ||
-        action === "requestTransfer")
+      rolesOnly === ["promote", "demote", "requestTransfer"].includes(action)
   )
-  if (!actions.length) return null
-
-  if (rolesOnly)
-    return (
-      <div className="flex justify-end gap-2 @4xl:justify-center">
-        {actions.map((action) => (
-          <Button
-            key={action}
-            variant={action === "demote" ? "ghost" : "outline"}
-            aria-label={member.name + " " + actionLabels[action]}
-            size="sm"
-            className="h-9 px-2.5"
-            onClick={(event) => onAction(member, action, event.currentTarget)}
-          >
-            {action === "requestTransfer"
-              ? "이관 요청"
-              : action === "demote"
-                ? "해제"
-                : actionLabels[action]}
-          </Button>
-        ))}
-      </div>
-    )
-
-  const buttons = actions.filter((action) => action !== "suspend")
+  if (!actions.length) return <span className="text-muted-foreground">—</span>
+  const buttons = actions.filter(
+    (a) =>
+      a !== "suspend" &&
+      a !== "remove" &&
+      a !== "requestTransfer" &&
+      !(a === "demote" && actions.includes("requestTransfer"))
+  )
+  const menu = actions.filter((action) => !buttons.includes(action))
   return (
     <div className="flex justify-end gap-2 @4xl:justify-center">
       {buttons.map((action) => (
@@ -281,15 +264,14 @@ function MemberControls({
           aria-label={`${member.name} ${actionLabels[action]}`}
           className={cn(
             "px-2.5 @max-4xl:h-10 @max-4xl:flex-1",
-            (action === "remove" || action === "purge") &&
-              "border-destructive/25 text-destructive hover:bg-destructive/5 hover:text-destructive"
+            action === "purge" && "border-destructive/30 text-destructive"
           )}
           onClick={(event) => onAction(member, action, event.currentTarget)}
         >
-          {action === "remove" ? "삭제" : actionLabels[action]}
+          {actionLabels[action]}
         </Button>
       ))}
-      {actions.includes("suspend") && (
+      {menu.length > 0 && (
         <DropdownMenu
           onOpenChange={(_, details) => {
             // 메뉴만 취소하면 트리거로, 항목을 선택하면 확인창으로 포커스를 넘깁니다.
@@ -315,17 +297,24 @@ function MemberControls({
             className="w-52"
             finalFocus={() => returnFocus.current}
           >
-            <DropdownMenuItem
-              variant="destructive"
-              className="min-h-10 gap-2.5 px-2.5"
-              onClick={() => {
-                if (triggerRef.current)
-                  onAction(member, "suspend", triggerRef.current)
-              }}
-            >
-              <UserRoundX aria-hidden="true" />
-              {actionLabels.suspend}
-            </DropdownMenuItem>
+            {menu.map((action) => (
+              <DropdownMenuItem
+                key={action}
+                variant={
+                  action === "requestTransfer" ? "default" : "destructive"
+                }
+                className="min-h-10 gap-2.5 px-2.5"
+                onClick={() => {
+                  if (triggerRef.current)
+                    onAction(member, action, triggerRef.current)
+                }}
+              >
+                {action !== "requestTransfer" && (
+                  <UserRoundX aria-hidden="true" />
+                )}
+                {actionLabels[action]}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -339,7 +328,6 @@ export function MemberTable({
   rolesOnly,
   allMembers,
   viewer,
-  transferPending,
   onAction,
 }: MemberTableProps) {
   // 앱 내 이동은 주소의 조각만 바꾸므로 검토할 신청 행으로 키보드 초점도 옮깁니다.
@@ -425,7 +413,6 @@ export function MemberTable({
                       member={member}
                       viewer={viewer}
                       rolesOnly={rolesOnly}
-                      transferPending={transferPending}
                       onAction={onAction}
                     />
                   )}

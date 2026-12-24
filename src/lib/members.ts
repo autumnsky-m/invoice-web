@@ -35,6 +35,8 @@ export const actionLabels = {
   purge: "영구 삭제",
 }
 export const eventLabels = {
+  apply: "가입 신청",
+  setup: "최초 대표 관리자 지정",
   ...actionLabels,
   withdraw: "회원 탈퇴",
   purge: "거절 신청 영구 삭제",

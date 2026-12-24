@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { memberEvents } from "./member-events"
-import { previewMembers } from "./mock/members"
+import { previewMembers } from "../../tests/member-fixture"
 import { applyRoleCommand } from "./ownership"
 
 describe("전체 회원 처리 이력", () => {

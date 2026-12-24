@@ -13,7 +13,8 @@ import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
 
 import { MemberAvatar } from "@/components/common/member-avatar"
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
+import { useAdminDirectory } from "@/components/providers/admin-provider"
+import { useLogout, SessionGuard } from "@/components/sections/auth/logout"
 import { canManageMembers } from "@/lib/members"
 import { cn } from "@/lib/utils"
 
@@ -26,11 +27,18 @@ const menus = [
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const path = usePathname()
-  const { viewer, members } = useMemberPreview()
+  const { logout, pending: loggingOut, failed } = useLogout()
+  const { viewer, members } = useAdminDirectory()
   if (!canManageMembers(viewer)) return null
   const pending = members.filter((m) => m.status === "pending").length
   return (
     <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
+      <SessionGuard />
+      {failed && (
+        <p role="alert" className="text-center text-sm text-destructive">
+          로그아웃하지 못했습니다. 다시 시도해 주세요.
+        </p>
+      )}
       <header className="flex flex-col border-b bg-card lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between gap-2 px-4 py-4 lg:px-6 lg:py-7">
           <div className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
@@ -47,13 +55,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
             >
               <ArrowLeft className="size-5" />
             </Link>
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={logout}
+              disabled={loggingOut}
               aria-label="로그아웃"
               className="grid size-10 place-items-center rounded-xl hover:bg-accent"
             >
               <LogOut className="size-5" />
-            </Link>
+            </button>
           </div>
         </div>
         <nav
@@ -105,21 +115,29 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </span>
               <span className="text-xs text-muted-foreground">대표 관리자</span>
             </div>
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={logout}
+              disabled={loggingOut}
               aria-label="로그아웃"
               className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-secondary"
             >
               <LogOut aria-hidden className="size-[17px]" />
-            </Link>
+            </button>
           </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-6 sm:p-7 lg:p-9 xl:p-11">
         {children}
-        <p className="mt-7 text-center text-xs leading-5 break-keep text-muted-foreground">
-          개발용 미리보기 · 실제 계정 변경이나 메일 발송은 없습니다.
-        </p>
+        <div className="mt-7 flex justify-center">
+          <Link
+            href="/account/mfa"
+            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-primary"
+          >
+            <ShieldCheck className="size-4" aria-hidden />
+            Google OTP 관리
+          </Link>
+        </div>
       </main>
     </div>
   )

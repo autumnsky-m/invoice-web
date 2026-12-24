@@ -4,7 +4,6 @@ import { Search, Users, X } from "lucide-react"
 import { useRef, useState } from "react"
 
 import { MemberAvatar } from "@/components/common/member-avatar"
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { teamRows, type TeamProfile } from "@/lib/team"
@@ -12,8 +11,13 @@ import { teamRows, type TeamProfile } from "@/lib/team"
 import { MemberRoleBadge } from "./member-role-badge"
 import { MemberText } from "./member-text"
 
-export function TeamDirectory({ teammates }: { teammates: TeamProfile[] }) {
-  const { viewer } = useMemberPreview()
+export function TeamDirectory({
+  viewer,
+  teammates,
+}: {
+  viewer: TeamProfile
+  teammates: TeamProfile[]
+}) {
   const [term, setTerm] = useState("")
   const input = useRef<HTMLInputElement>(null)
   const rows = teamRows(viewer, teammates, term)

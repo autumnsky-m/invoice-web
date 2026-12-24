@@ -1,11 +1,10 @@
 import { MemberDirectory } from "@/components/sections/members/member-directory"
-import { requirePreviewOwner } from "@/lib/mock/preview-access"
+import { AdminWorkspace } from "../workspace"
 
 export const metadata = { title: "회원 관리" }
 export default async function UsersPage({
   searchParams,
 }: PageProps<"/admin/users">) {
-  await requirePreviewOwner()
   const { status } = await searchParams
   const filter =
     status === "pending" ||
@@ -15,5 +14,9 @@ export default async function UsersPage({
     status === "withdrawn"
       ? status
       : "all"
-  return <MemberDirectory key={filter} initialStatus={filter} />
+  return (
+    <AdminWorkspace>
+      <MemberDirectory key={filter} initialStatus={filter} />
+    </AdminWorkspace>
+  )
 }

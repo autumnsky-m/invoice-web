@@ -13,12 +13,12 @@ import {
   X,
 } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 
 import { LogoMark } from "@/components/common/logo"
 import { MemberAvatar } from "@/components/common/member-avatar"
 import { NewQuoteButton } from "@/components/layout/new-quote-button"
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
+import { useLogout } from "@/components/sections/auth/logout"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import { Button } from "@/components/ui/button"
 import {
@@ -54,9 +54,8 @@ const accountLinks = [
   { label: "팀원 목록", href: "/account/team", icon: Users },
 ] as const
 
-function AccountMenu() {
+function AccountMenu({ name, photo }: { name: string; photo: string | null }) {
   const pathname = usePathname()
-  const { viewer } = useMemberPreview()
   const { isMobile, setOpenMobile } = useSidebar()
 
   return (
@@ -77,13 +76,9 @@ function AccountMenu() {
           />
         }
       >
-        <MemberAvatar
-          name={viewer.name}
-          photo={viewer.photo}
-          className="size-6 text-sm"
-        />
+        <MemberAvatar name={name} photo={photo} className="size-6 text-sm" />
         <span className="min-w-0 truncate text-foreground group-data-[collapsible=icon]:sr-only">
-          {viewer.name}
+          {name}
         </span>
         <Settings
           aria-hidden
@@ -122,9 +117,15 @@ function AccountMenu() {
   )
 }
 
-export function AppSidebar() {
+export function AppSidebar({
+  name,
+  photo,
+}: {
+  name: string
+  photo: string | null
+}) {
   const pathname = usePathname()
-  const router = useRouter()
+  const { logout, pending, failed } = useLogout()
   const { isMobile, open, toggleSidebar } = useSidebar()
   const toggleLabel = open ? "사이드바 접기" : "사이드바 펼치기"
   const { newDraft } = useQuotePreviews()
@@ -216,22 +217,28 @@ export function AppSidebar() {
       <SidebarFooter className="mx-4 border-t px-0 py-4 group-data-[collapsible=icon]:mx-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <AccountMenu />
+            <AccountMenu name={name} photo={photo} />
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
               type="button"
               tooltip="로그아웃"
-              onClick={() => router.push("/login")}
+              onClick={logout}
+              disabled={pending}
               className={menuButtonClass}
             >
               <LogOut className="size-5" aria-hidden="true" />
               <span className="group-data-[collapsible=icon]:sr-only">
-                로그아웃
+                {pending ? "로그아웃 중…" : "로그아웃"}
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        {failed && (
+          <p role="alert" className="text-xs text-destructive">
+            로그아웃하지 못했습니다. 다시 시도해 주세요.
+          </p>
+        )}
       </SidebarFooter>
     </Sidebar>
   )

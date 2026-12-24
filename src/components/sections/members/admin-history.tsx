@@ -8,7 +8,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 
-import { useMemberPreview } from "@/components/providers/member-preview-provider"
+import { useAdminDirectory } from "@/components/providers/admin-provider"
 import { Button } from "@/components/ui/button"
 import { formatDate, formatKoreaDateTime } from "@/lib/format"
 import { memberEvents } from "@/lib/member-events"
@@ -18,13 +18,13 @@ import { cn } from "@/lib/utils"
 const groups = ["전체", "회원 상태", "권한 변경", "대표 이관"] as const
 
 export function AdminHistory({ compact = false }: { compact?: boolean }) {
-  const { members, removedHistory } = useMemberPreview()
+  const { members, removedHistory } = useAdminDirectory()
   const [group, setGroup] = useState<(typeof groups)[number]>("전체")
   const events = memberEvents(members, removedHistory).map((event) => ({
     ...event,
     group: event.transferId
       ? "대표 이관"
-      : event.fromRole
+      : event.action === "promote" || event.action === "demote"
         ? "권한 변경"
         : "회원 상태",
   }))

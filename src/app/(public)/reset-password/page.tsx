@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation"
+import { emailAuthEnabled } from "@/config/auth"
 import type { Metadata } from "next"
 
 import { ResetPasswordForm } from "@/components/forms/auth-password-forms"
@@ -6,6 +8,7 @@ import { AuthFrame, AuthLink } from "@/components/sections/auth/auth-frame"
 export const metadata: Metadata = { title: "비밀번호 설정" }
 
 export default function ResetPasswordPage() {
+  if (!emailAuthEnabled) notFound()
   return (
     <AuthFrame
       title="비밀번호 재설정"

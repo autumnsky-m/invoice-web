@@ -15,11 +15,13 @@ import { cn } from "@/lib/utils"
 
 export function AuthForm({
   submitLabel,
+  disabled = false,
   onSubmit,
   onChange,
   children,
 }: {
   submitLabel: string
+  disabled?: boolean
   onSubmit: SubmitEventHandler<HTMLFormElement>
   onChange?: () => void
   children: ReactNode
@@ -28,7 +30,7 @@ export function AuthForm({
   return (
     <form method="post" noValidate onSubmit={onSubmit} onChange={onChange}>
       {/* 입력과 제출은 클라이언트에 이벤트가 연결된 후에만 허용합니다. */}
-      <FieldSet disabled={!isClient} className="min-w-0 gap-4">
+      <FieldSet disabled={!isClient || disabled} className="min-w-0 gap-4">
         {children}
         <Button
           type="submit"
