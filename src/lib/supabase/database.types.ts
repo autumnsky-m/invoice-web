@@ -1,0 +1,674 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.2"
+  }
+  public: {
+    Tables: {
+      member_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          automatic: boolean
+          created_at: string
+          from_role: string | null
+          from_status: string | null
+          id: string
+          member_id: string | null
+          to_role: string
+          to_status: string
+          transfer_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          automatic?: boolean
+          created_at?: string
+          from_role?: string | null
+          from_status?: string | null
+          id?: string
+          member_id?: string | null
+          to_role: string
+          to_status: string
+          transfer_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          automatic?: boolean
+          created_at?: string
+          from_role?: string | null
+          from_status?: string | null
+          id?: string
+          member_id?: string | null
+          to_role?: string
+          to_status?: string
+          transfer_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_events_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          id: string
+          photo_id: string | null
+          purge_at: string | null
+          rejected_at: string | null
+          requested_at: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          role: string
+          signup_name: string | null
+          status: string
+          user_id: string | null
+          withdrawn_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          photo_id?: string | null
+          purge_at?: string | null
+          rejected_at?: string | null
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          role?: string
+          signup_name?: string | null
+          status?: string
+          user_id?: string | null
+          withdrawn_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          photo_id?: string | null
+          purge_at?: string | null
+          rejected_at?: string | null
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          role?: string
+          signup_name?: string | null
+          status?: string
+          user_id?: string | null
+          withdrawn_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_folders: {
+        Row: {
+          created_at: string
+          name: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          name: string
+          version?: string
+        }
+        Update: {
+          created_at?: string
+          name?: string
+          version?: string
+        }
+        Relationships: []
+      }
+      quote_items: {
+        Row: {
+          category: string
+          continues_item: boolean
+          days: number | null
+          description: string
+          excluded: boolean
+          id: string
+          manual_amount: number | null
+          name: string
+          note: string
+          plan_id: string
+          position: number
+          quantity: number | null
+          unit_price: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          continues_item?: boolean
+          days?: number | null
+          description?: string
+          excluded?: boolean
+          id?: string
+          manual_amount?: number | null
+          name?: string
+          note?: string
+          plan_id: string
+          position: number
+          quantity?: number | null
+          unit_price?: number | null
+        }
+        Update: {
+          category?: string
+          continues_item?: boolean
+          days?: number | null
+          description?: string
+          excluded?: boolean
+          id?: string
+          manual_amount?: number | null
+          name?: string
+          note?: string
+          plan_id?: string
+          position?: number
+          quantity?: number | null
+          unit_price?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_items_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "quote_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quote_plans: {
+        Row: {
+          id: string
+          name: string
+          position: number
+          quote_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          name?: string
+          position: number
+          quote_id: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          position?: number
+          quote_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_plans_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quotes: {
+        Row: {
+          alias: string | null
+          author_id: string | null
+          client_name: string
+          copied_title: string | null
+          created_at: string
+          document_number: string | null
+          event_period: string
+          id: string
+          issue_date: string
+          management_rate: number
+          notice: string
+          payment_terms: string
+          profit_rate: number
+          project_name: string | null
+          revision: number
+          rounding_unit: number
+          share_token: string | null
+          status: string
+          supplier_image_ids: Json | null
+          supplier_snapshot: Json | null
+          title: string
+          trash_batch_id: string | null
+          updated_at: string
+          valid_days: number
+          venue: string
+        }
+        ComputedFields: never
+        Insert: {
+          alias?: string | null
+          author_id?: string | null
+          client_name?: string
+          copied_title?: string | null
+          created_at?: string
+          document_number?: string | null
+          event_period?: string
+          id?: string
+          issue_date?: string
+          management_rate?: number
+          notice?: string
+          payment_terms?: string
+          profit_rate?: number
+          project_name?: never
+          revision?: number
+          rounding_unit?: number
+          share_token?: string | null
+          status?: string
+          supplier_image_ids?: Json | null
+          supplier_snapshot?: Json | null
+          title?: string
+          trash_batch_id?: string | null
+          updated_at?: string
+          valid_days?: number
+          venue?: string
+        }
+        Update: {
+          alias?: string | null
+          author_id?: string | null
+          client_name?: string
+          copied_title?: string | null
+          created_at?: string
+          document_number?: string | null
+          event_period?: string
+          id?: string
+          issue_date?: string
+          management_rate?: number
+          notice?: string
+          payment_terms?: string
+          profit_rate?: number
+          project_name?: never
+          revision?: number
+          rounding_unit?: number
+          share_token?: string | null
+          status?: string
+          supplier_image_ids?: Json | null
+          supplier_snapshot?: Json | null
+          title?: string
+          trash_batch_id?: string | null
+          updated_at?: string
+          valid_days?: number
+          venue?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotes_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_trash_batch_fk"
+            columns: ["trash_batch_id"]
+            isOneToOne: false
+            referencedRelation: "trash_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier: {
+        Row: {
+          address: string
+          business_item: string
+          business_number: string
+          business_type: string
+          company_name: string
+          fax: string
+          id: number
+          logo_id: string | null
+          phone: string
+          representative: string
+          revision: number
+          seal_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          business_item?: string
+          business_number?: string
+          business_type?: string
+          company_name?: string
+          fax?: string
+          id?: number
+          logo_id?: string | null
+          phone?: string
+          representative?: string
+          revision?: number
+          seal_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          business_item?: string
+          business_number?: string
+          business_type?: string
+          company_name?: string
+          fax?: string
+          id?: number
+          logo_id?: string | null
+          phone?: string
+          representative?: string
+          revision?: number
+          seal_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      trash_batches: {
+        Row: {
+          deleted_at: string
+          deleted_by: string | null
+          folder_name: string | null
+          id: string
+          manual: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          deleted_at?: string
+          deleted_by?: string | null
+          folder_name?: string | null
+          id?: string
+          manual?: boolean
+        }
+        Update: {
+          deleted_at?: string
+          deleted_by?: string | null
+          folder_name?: string | null
+          id?: string
+          manual?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trash_batches_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      account_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      apply_membership: { Args: { p_name: string }; Returns: Json }
+      cleanup_ticket: { Args: Record<PropertyKey, never>; Returns: string }
+      confirm_recheck: { Args: { p_challenge: string }; Returns: boolean }
+      create_folder: { Args: { p_name: string }; Returns: Json }
+      create_quote: { Args: Record<PropertyKey, never>; Returns: string }
+      customer_quote: { Args: { p_token: string }; Returns: Json }
+      duplicate_quote: { Args: { p_source: string }; Returns: string }
+      editor_quote: { Args: { p_id: string }; Returns: Json }
+      excel_export_wait: { Args: Record<PropertyKey, never>; Returns: number }
+      finish_cleanup: { Args: { p_id: string }; Returns: undefined }
+      list_quote_rows: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          entry: Json
+          id: string
+          issue_date: string
+        }[]
+      }
+      list_trash: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          actor: string
+          batch_id: string
+          deleted_at: string
+          folder_name: string
+          manual: boolean
+          quotes: Json
+          server_now: string
+        }[]
+      }
+      member_change: {
+        Args: { p_action: string; p_id: string }
+        Returns: string
+      }
+      member_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          id: string
+          name: string
+          photo_id: string
+          provider: string
+          purge_at: string
+          requested_at: string
+          reviewed_at: string
+          role: string
+          signup_name: string
+          status: string
+        }[]
+      }
+      move_to_trash: { Args: { p_target: Json }; Returns: Json }
+      my_membership: { Args: Record<PropertyKey, never>; Returns: Json }
+      pdf_export_wait: { Args: { p_number: string }; Returns: number }
+      profile_photo_path: { Args: { p_photo: string }; Returns: string }
+      profile_photo_visible: { Args: { p_photo: string }; Returns: boolean }
+      publish_quote: {
+        Args: {
+          p_body: Json
+          p_id: string
+          p_revision: number
+          p_supplier_revision: number
+        }
+        Returns: Json
+      }
+      published_token: { Args: { p_id: string }; Returns: string }
+      purge_trash: { Args: { p_selection: Json }; Returns: Json }
+      record_login: { Args: Record<PropertyKey, never>; Returns: undefined }
+      restore_trash: { Args: { p_selection: Json }; Returns: Json }
+      review_membership: {
+        Args: { p_action: string; p_member_id: string }
+        Returns: string
+      }
+      save_profile: {
+        Args: { p_name: string; p_photo: Json }
+        Returns: undefined
+      }
+      save_quote: {
+        Args: { p_body: Json; p_id: string; p_revision: number }
+        Returns: Json
+      }
+      save_supplier: {
+        Args: { p_fields: Json; p_images?: Json; p_revision: number }
+        Returns: Json
+      }
+      set_quote_alias: {
+        Args: { p_alias: string; p_id: string }
+        Returns: boolean
+      }
+      start_recheck: { Args: Record<PropertyKey, never>; Returns: string }
+      take_cleanup: { Args: { p_token: string }; Returns: Json }
+      team_members: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          is_self: boolean
+          name: string
+          photo_id: string
+          role: string
+        }[]
+      }
+      trashed_quote: {
+        Args: { p_id: string }
+        Returns: {
+          batch_id: string
+          is_folder: boolean
+        }[]
+      }
+      unpublish_quote: {
+        Args: { p_id: string; p_revision: number }
+        Returns: Json
+      }
+      unused_supplier_images: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          path: string
+        }[]
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
