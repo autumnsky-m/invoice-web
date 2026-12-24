@@ -16,6 +16,9 @@
 # 로컬 시험용 견적 저장소와 분리된 자동 확인 폴더
 /.data*/
 
+# Supabase CLI가 저장하는 프로젝트별 임시 설정
+/supabase/.temp/
+
 # next.js
 /.next/
 /out/
