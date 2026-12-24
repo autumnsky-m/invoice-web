@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { connection } from "next/server"
+import { requireMember } from "@/lib/auth/session"
 
 import { QuoteList } from "@/components/sections/quote-list/quote-list"
 import { quoteStore } from "@/lib/quote-store/store"
@@ -9,6 +9,6 @@ export const metadata: Metadata = {
 }
 
 export default async function QuoteListPage() {
-  await connection()
+  await requireMember()
   return <QuoteList {...await quoteStore.listProjects()} />
 }

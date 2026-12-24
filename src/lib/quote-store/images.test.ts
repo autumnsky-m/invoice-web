@@ -1,26 +1,53 @@
 import { randomUUID } from "node:crypto"
-import { mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { Workbook } from "exceljs"
 import sharp from "sharp"
-import { afterEach, beforeEach, expect, it } from "vitest"
-
-import { renderQuoteExcel } from "@/lib/quote-excel/workbook"
+import { beforeEach, expect, it, vi } from "vitest"
 import { noImages, pngPrefix } from "@/lib/supplier-images"
-import { quoteFormSchema } from "@/lib/validations/quote"
-import { createQuoteStore } from "./store"
+import { emptySupplier } from "../../../tests/quote-fixture"
+import { readImages, uploadImages, pruneImages } from "./images"
+import { saveSupplier } from "./supplier"
 
-let dir: string
-let store: ReturnType<typeof createQuoteStore>
-beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "supplier-images-"))
-  store = createQuoteStore({ dir })
-})
-afterEach(async () => {
-  await rm(dir, { recursive: true, force: true })
-})
+const { upload, download, remove, rpc, current, unused } = vi.hoisted(() => ({
+  upload: vi.fn(),
+  download: vi.fn(),
+  remove: vi.fn(),
+  rpc: vi.fn(),
+  current: vi.fn(),
+  unused: vi.fn(),
+}))
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    rpc: unused,
+    storage: { from: () => ({ upload, download, remove }) },
+  }),
+}))
+vi.mock("@/lib/supabase/server", () => ({
+  createSupabaseClient: async () => ({
+    rpc,
+    from: () => ({ select: () => ({ eq: () => ({ single: current }) }) }),
+  }),
+}))
 
+const row = {
+  company_name: "",
+  business_number: "",
+  business_item: "",
+  business_type: "",
+  phone: "",
+  fax: "",
+  address: "",
+  representative: "",
+  logo_id: null,
+  seal_id: null,
+  revision: 1,
+  updated_at: "2026-12-24T00:00:00Z",
+}
+beforeEach(() => {
+  vi.resetAllMocks()
+  current.mockResolvedValue({ data: row })
+  upload.mockResolvedValue({ error: null })
+  remove.mockResolvedValue({ error: null })
+  unused.mockResolvedValue({ data: [] })
+})
 async function fixture(width: number, height: number) {
   const png = await sharp({
     create: {
@@ -35,157 +62,75 @@ async function fixture(width: number, height: number) {
   return pngPrefix + png.toString("base64")
 }
 
-async function draft() {
-  const q = await store.createQuote()
-  const values = quoteFormSchema.parse(q)
-  values.title = "가상 행사"
-  values.clientName = "테스트"
-  values.plans[0].items.push({
-    id: randomUUID(),
-    position: 0,
-    name: "운영",
-    category: "비용",
-    description: "",
-    quantity: 1,
-    days: 1,
-    unitPrice: 100,
-    excluded: false,
-    note: "",
-  })
-  return { id: q.id, values }
-}
-
-it("작성 중에는 공급자 설정에 저장한 로고와 도장만 각각 반영합니다", async () => {
-  const { id } = await draft()
-  const supplier = await store.getSupplier()
-  expect(await store.getEditor(id)).toMatchObject({ images: noImages })
-
-  await store.saveSupplier(supplier, { logo: await fixture(40, 60) })
-  const { logo } = (await store.getSupplierSettings()).images
-  expect(logo).toEqual(expect.any(String))
-  expect(await store.getEditor(id)).toMatchObject({
-    images: { logo, seal: null },
-  })
-
-  await store.saveSupplier(supplier, { seal: await fixture(32, 32) })
-  const { seal } = (await store.getSupplierSettings()).images
-  expect(seal).toEqual(expect.any(String))
-  expect(await store.getEditor(id)).toMatchObject({ images: { logo, seal } })
-
-  await store.saveSupplier(supplier, { logo: null })
-  expect(await store.getEditor(id)).toMatchObject({
-    images: { logo: null, seal },
-  })
-  await store.saveSupplier(supplier, { seal: null })
-  expect(await store.getEditor(id)).toMatchObject({ images: noImages })
+it("이미지가 없으면 비공개 저장소를 호출하지 않는다", async () => {
+  expect(await readImages()).toEqual(noImages)
+  expect(download).not.toHaveBeenCalled()
 })
-
-it("공통 이미지 교체와 삭제가 발행본에 소급되지 않습니다", async () => {
-  const info = { ...(await store.getSupplier()), companyName: "예시" }
-  const files = { logo: await fixture(100, 30), seal: await fixture(50, 50) }
-  expect(await store.saveSupplier(info, files)).toEqual({ ok: true })
-  const initial = (await store.getSupplierSettings()).images
-  expect(initial).toMatchObject({
-    logo: expect.any(String),
-    seal: expect.any(String),
-  })
-  await store.saveSupplier({ ...info, phone: "123" })
-  expect((await store.getSupplierSettings()).images).toEqual(initial)
-  const { id, values } = await draft()
-  const result = await store.publish(id, values)
-  if (!result.ok || !result.shareToken) throw new Error()
-  const replacement = await fixture(36, 36)
-  await store.saveSupplier(info, { logo: null, seal: replacement })
-  store = createQuoteStore({ dir })
-  const newer = (await store.getSupplierSettings()).images
-  expect(newer.seal).not.toBe(initial.seal)
-  expect(newer.logo).toBeNull()
-  const customer = await store.getCustomerQuote(result.shareToken)
-  expect(customer).toMatchObject({ kind: "ok", quote: { images: initial } })
-  expect(JSON.stringify(customer)).not.toContain("imageIds")
-  expect(await store.getEditor(id)).toMatchObject({ images: initial })
-  await store.unpublish(id)
-  expect((await store.getCustomerQuote(result.shareToken)).kind).toBe(
-    "notFound"
+it("크기와 형식이 올바른 PNG만 새 경로에 업로드하고 생략과 삭제를 구분한다", async () => {
+  const ids = await uploadImages({ seal: await fixture(8, 8) })
+  expect(ids).not.toHaveProperty("logo")
+  expect(upload).toHaveBeenCalledWith(
+    "seal/" + ids.seal + ".png",
+    expect.any(Buffer),
+    { contentType: "image/png", upsert: false }
   )
-  expect(await store.getEditor(id)).toMatchObject({ images: newer })
-  await store.publish(id, values)
-  await store.saveSupplier(info, noImages)
-  expect(await store.getEditor(id)).toMatchObject({ images: newer })
-  expect((await store.getSupplierSettings()).images).toEqual(noImages)
-  expect(await store.getCustomerQuote(result.shareToken)).toMatchObject({
-    kind: "ok",
-    quote: { images: newer },
-  })
+  expect(await uploadImages({ logo: null })).toEqual({ logo: null })
+  await expect(uploadImages({ logo: await fixture(481, 1) })).rejects.toThrow()
+  await expect(uploadImages({ seal: "invalid" })).rejects.toThrow()
+  expect(upload).toHaveBeenCalledTimes(1)
 })
-
-it("작성 중과 발행 후 모두 견적 작성 화면과 Excel의 모든 안에 로고와 도장을 넣습니다", async () => {
-  const info = { ...(await store.getSupplier()), companyName: "예시" }
-  await store.saveSupplier(info, {
-    logo: await fixture(90, 30),
-    seal: await fixture(40, 40),
-  })
-  const { id, values } = await draft()
-  values.plans.push({
-    ...values.plans[0],
-    id: randomUUID(),
-    position: 1,
-    name: "확장안",
-    items: values.plans[0].items.map((i) => ({ ...i, id: randomUUID() })),
-  })
-  for (const published of [false, true]) {
-    if (published) expect((await store.publish(id, values)).ok).toBe(true)
-    const editor = await store.getEditor(id)
-    if (editor?.kind !== "active") throw new Error()
-    expect(editor.images).toEqual((await store.getSupplierSettings()).images)
-    const book = new Workbook()
-    await book.xlsx.load(
-      await renderQuoteExcel(
-        values,
-        info,
-        editor.quote.documentNumber,
-        editor.images
-      )
-    )
-    expect(book.worksheets).toHaveLength(2)
-    for (const sheet of book.worksheets) {
-      expect(sheet.getImages()).toHaveLength(2)
-      expect(sheet.getCell("B7").result).toBe(110)
-      expect(sheet.getCell("K5").value).toBe(0.1)
-      expect(sheet.getRow(16).hidden).toBe(true)
-      expect(sheet.getCell("C17").formula).not.toContain("General")
-    }
-  }
+it("두 번째 이미지 오류는 이번 요청에서 올린 파일만 정리한다", async () => {
+  await expect(
+    uploadImages({ logo: await fixture(9, 9), seal: await fixture(257, 1) })
+  ).rejects.toThrow()
+  expect(remove).toHaveBeenCalledExactlyOnceWith([upload.mock.calls[0][0]])
 })
-
-it("이미지 기능 도입 전에 발행한 견적에 새 이미지가 섞이지 않습니다", async () => {
-  const info = { ...(await store.getSupplier()), companyName: "예시" }
-  await store.saveSupplier(info)
-  const { id, values } = await draft()
-  const result = await store.publish(id, values)
-  if (!result.ok || !result.shareToken) throw new Error()
-  await store.saveSupplier(info, { seal: await fixture(20, 20) })
-  expect(await store.getEditor(id)).toMatchObject({ images: noImages })
-  expect(await store.getCustomerQuote(result.shareToken)).not.toHaveProperty(
-    "quote.images"
-  )
+it("다른 회원의 저장을 확인하면 업로드도 하지 않는다", async () => {
+  expect(
+    await saveSupplier(emptySupplier, 2, { seal: await fixture(10, 10) })
+  ).toEqual({ ok: false, reason: "supplier_conflict" })
+  expect(upload).not.toHaveBeenCalled()
 })
-
-it("검사에 실패하면 회사 정보와 이미지 모두 변경하지 않습니다", async () => {
-  const info = await store.getSupplier()
-  for (const seal of [
-    "https://example.invalid/seal.png",
-    pngPrefix + "ZmFrZQ==",
-    await fixture(257, 1),
-  ]) {
-    const result = await store.saveSupplier(
-      { ...info, companyName: "변경 시도" },
-      { logo: await fixture(8, 4), seal }
-    )
-    expect(result.ok).toBe(false)
-    expect(await store.getSupplierSettings()).toMatchObject({
-      supplier: info,
-      images: noImages,
+it("이미지 교체 도중 버전 충돌 시 새 파일만 지운다", async () => {
+  rpc.mockResolvedValueOnce({
+    data: { ok: false, reason: "supplier_conflict" },
+  })
+  expect(
+    (await saveSupplier(emptySupplier, 1, { logo: await fixture(8, 8) })).ok
+  ).toBe(false)
+  expect(remove).toHaveBeenCalledExactlyOnceWith([upload.mock.calls[0][0]])
+})
+it("응답이 유실되면 다시 읽은 버전과 이미지로 저장을 확인해 새 파일을 보호한다", async () => {
+  rpc.mockImplementation(async (_name, args) => {
+    current.mockResolvedValue({
+      data: { ...row, revision: 2, seal_id: args.p_images.seal },
     })
-  }
+    throw new Error("network")
+  })
+  expect(
+    await saveSupplier(emptySupplier, 1, { seal: await fixture(8, 8) })
+  ).toMatchObject({ ok: true, revision: 2 })
+  expect(remove).not.toHaveBeenCalled()
+})
+it("미사용 목록에 있는 비공개 경로만 정리한다", async () => {
+  const path = "logo/" + randomUUID() + ".png"
+  unused.mockResolvedValue({ data: [{ path }] })
+  await pruneImages()
+  expect(unused).toHaveBeenCalledWith("unused_supplier_images")
+  expect(remove).toHaveBeenCalledExactlyOnceWith([path])
+})
+
+it("데이터베이스가 쓰기를 거절한 경우 요청에서 올린 파일만 정리한다", async () => {
+  rpc.mockResolvedValueOnce({ error: { code: "42501" } })
+  expect(
+    (await saveSupplier(emptySupplier, 1, { seal: await fixture(6, 6) })).ok
+  ).toBe(false)
+  expect(remove).toHaveBeenCalledExactlyOnceWith([upload.mock.calls[0][0]])
+})
+it("저장 여부가 아직 불명확하면 업로드를 삭제하지 않는다", async () => {
+  rpc.mockRejectedValueOnce(new Error("network"))
+  expect(
+    (await saveSupplier(emptySupplier, 1, { seal: await fixture(6, 6) })).ok
+  ).toBe(false)
+  expect(remove).not.toHaveBeenCalled()
 })

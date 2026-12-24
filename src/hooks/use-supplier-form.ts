@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 
@@ -13,7 +13,8 @@ export const supplierSaveNotice =
 // 공통 공급자 정보는 견적 폼의 변경 상태와 복구본에 포함하지 않습니다.
 export function useSupplierForm(
   supplier: Supplier,
-  onSaved?: () => void,
+  supplierRevision: number,
+  onSaved?: (supplier: Supplier, revision: number) => void,
   images?: Partial<SupplierImages>
 ) {
   const {
@@ -27,6 +28,7 @@ export function useSupplierForm(
     resolver: zodResolver(supplierSchema),
   })
 
+  const [expected, setExpected] = useState(supplierRevision)
   const saveButton = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
 
@@ -43,14 +45,30 @@ export function useSupplierForm(
   }, [isSubmitting])
 
   const submit = handleSubmit(async (values) => {
-    const result = await saveSupplierAction(values, images).catch(() => null)
+    const result = await saveSupplierAction(values, expected, images).catch(
+      () => null
+    )
+    if (result?.ok === false && result.reason === "supplier_conflict") {
+      toast.error(
+        "다른 팀원이 공급자 정보를 변경했습니다. 입력 내용은 유지됩니다. 새 탭에서 최신 정보를 확인해 주세요.",
+        {
+          action: {
+            label: "최신 정보",
+            onClick: () =>
+              window.open("/supplier", "_blank", "noopener,noreferrer"),
+          },
+        }
+      )
+      return
+    }
     if (!result?.ok) {
       toast.error("공급자 정보를 저장하지 못했습니다. 다시 시도해 주세요.")
       return
     }
     reset(values)
     toast.success("공급자 정보를 저장했습니다.")
-    onSaved?.()
+    setExpected(result.revision)
+    onSaved?.(values, result.revision)
   })
 
   return {

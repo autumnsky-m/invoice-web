@@ -72,7 +72,16 @@ export type QuoteCheck =
   | { ok: true }
   | { ok: false; reason: "missing" | "invalid"; fields: QuoteFieldIssue[] }
 
-export type SaveResult = QuoteCheck | { ok: false; reason: "failed" }
+export type SupplierState = {
+  supplier: Supplier
+  images: SupplierImages
+  supplierRevision: number
+}
+export type SaveResult =
+  | { ok: true; revision: number; updatedAt: string }
+  | Extract<QuoteCheck, { ok: false }>
+  | { ok: false; reason: "failed" | "quote_conflict" }
+  | { ok: false; reason: "supplier_conflict"; latest: SupplierState }
 
 export type PublishResult = SaveResult & {
   documentNumber?: string

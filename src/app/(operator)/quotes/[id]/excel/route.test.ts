@@ -1,35 +1,42 @@
 import { randomUUID } from "node:crypto"
-import { mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import {
+  emptySupplier,
+  sampleQuote,
+} from "../../../../../../tests/quote-fixture"
 import { Workbook } from "exceljs"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { createQuoteStore, quoteStore } from "@/lib/quote-store/store"
-import {
-  quoteFormSchema,
-  type Quote,
-  type QuoteItem,
-} from "@/lib/validations/quote"
+import { quoteStore } from "@/lib/quote-store/store"
+import { quoteFormSchema, type QuoteItem } from "@/lib/validations/quote"
 
 import { POST } from "./route"
 
-let dir: string
-let store: ReturnType<typeof createQuoteStore>
-let quote: Quote
+const { wait } = vi.hoisted(() => ({ wait: vi.fn(async () => 0) }))
+vi.mock("@/lib/quote-store/export-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/quote-store/export-limit")>()),
+  exportWait: wait,
+}))
+const viewer = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/auth/session", () => ({ getViewer: viewer }))
 
-beforeEach(async () => {
-  vi.stubEnv("ACCOUNT_PREVIEW_MEMBER", "member")
-  dir = await mkdtemp(join(tmpdir(), "quote-excel-test-"))
-  store = createQuoteStore({ dir })
-  quote = await store.createQuote()
-  vi.spyOn(quoteStore, "getEditor").mockImplementation(store.getEditor)
+let quote: ReturnType<typeof sampleQuote>
+beforeEach(() => {
+  viewer.mockResolvedValue({ status: "approved" })
+  quote = sampleQuote()
+  vi.spyOn(quoteStore, "getEditor").mockImplementation(async (id) =>
+    id !== quote.id
+      ? null
+      : {
+          kind: "active",
+          quote,
+          supplier: quote.supplierSnapshot ?? emptySupplier,
+          images: { logo: null, seal: null },
+          supplierRevision: 1,
+        }
+  )
 })
-
-afterEach(async () => {
+afterEach(() => {
   vi.restoreAllMocks()
-  vi.unstubAllEnvs()
-  await rm(dir, { recursive: true, force: true })
 })
 
 function post(input: unknown, id = quote.id) {
@@ -94,7 +101,7 @@ it("저장 필수 칸이 비어도 번호 없이 내려받고 원본에 쓰지 �
   expect(sheet.getCell("D3").value).toBeNull()
   expect(sheet.getCell("A18").value).toBe("임시 안내")
   expect(sheet.getCell("G17").result).toBe(0)
-  expect(await store.getQuote(quote.id)).toEqual(quote)
+  expect(quote.title).toBe("")
 })
 
 it("안별 시트와 묶은 내역, 고정 금액 및 제외 행에 올바른 수식과 수식 결과를 씁니다", async () => {
@@ -119,7 +126,7 @@ it("안별 시트와 묶은 내역, 고정 금액 및 제외 행에 올바른 �
     items: [item(0, { manualAmount: 0 })],
   })
   const supplier = {
-    ...(await store.getSupplier()),
+    ...emptySupplier,
     companyName: "편집 중인 회사",
   }
   const response = await post({ status: "draft", values, supplier })
@@ -181,19 +188,26 @@ it("발행 당시 공급자와 문서번호만 쓰고 사용자 글과 소수 �
     clientName: "예시",
     profitRate: 0,
   }
-  const supplier = { ...(await store.getSupplier()), companyName: "발행 당시" }
-  await store.saveSupplier(supplier)
-  await store.setAlias(quote.id, "내부 전용")
-  const published = await store.publish(quote.id, values)
-  expect(published.ok).toBe(true)
-  await store.saveSupplier({ ...supplier, companyName: "변경 후" })
+  const supplier = { ...emptySupplier, companyName: "발행 당시" }
+  quote = {
+    ...quote,
+    plans: values.plans,
+    title: values.title,
+    clientName: values.clientName,
+    profitRate: values.profitRate,
+    alias: "내부 전용",
+    status: "published",
+    supplierSnapshot: supplier,
+    documentNumber: "S-miles : 20261224_01",
+    shareToken: "a".repeat(48),
+  }
   const response = await post({
     status: "published",
     values: draft(),
     supplier: { ...supplier, companyName: "임의 회사" },
   })
   const sheet = (await workbook(response)).worksheets[0]
-  expect(sheet.getCell("D3").value).toBe(published.documentNumber)
+  expect(sheet.getCell("D3").value).toBe(quote.documentNumber)
   expect(sheet.getCell("F6").value).toBe("발행 당시")
   expect(sheet.getCell("B6").value).toBe("확정한 행사")
   expect(sheet.getCell("G13").result).toBe(4959)
@@ -236,6 +250,19 @@ it("없는 견적·휴지통·미승인 계정의 접근을 차단합니다", as
     folderId: null,
   })
   expect((await post(input)).status).toBe(404)
-  vi.stubEnv("ACCOUNT_PREVIEW_MEMBER", "unknown")
+  viewer.mockResolvedValue({ status: "pending" })
   expect((await post(input)).status).toBe(403)
+})
+
+it("Excel 한도 초과 시 재시도 시간을 반환하고 초안을 바꾸지 않습니다", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {})
+  wait.mockResolvedValueOnce(41)
+  const values = draft()
+  const response = await post({ status: "draft", values })
+  expect(wait).toHaveBeenLastCalledWith({ kind: "excel" })
+  expect(response.status).toBe(429)
+  expect(response.headers.get("Retry-After")).toBe("41")
+  expect(response.headers.get("Cache-Control")).toContain("no-store")
+  expect(response.headers.has("Content-Disposition")).toBe(false)
+  expect(values).toEqual(draft())
 })

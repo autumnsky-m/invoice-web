@@ -18,6 +18,7 @@ export type EditorStatus = {
 type EditorHeaderProps = EditorStatus & {
   logo: string | null
   actionRef: React.Ref<HTMLButtonElement>
+  conflict: "quote" | "supplier" | null
   pending: boolean
   exporting: boolean
   onExport: () => void
@@ -30,6 +31,7 @@ export function EditorHeader({
   logo,
   status,
   sharePath,
+  conflict,
   pending,
   actionRef,
   exporting,
@@ -98,7 +100,7 @@ export function EditorHeader({
               type="button"
               variant="outline"
               size="lg"
-              disabled={pending}
+              disabled={pending || conflict === "quote"}
               onClick={onUnpublish}
             >
               <Undo2 aria-hidden />
@@ -109,7 +111,7 @@ export function EditorHeader({
               size="lg"
               ref={actionRef}
               onClick={copyShareLink}
-              disabled={pending || !sharePath}
+              disabled={pending || conflict === "quote" || !sharePath}
             >
               <Link2 aria-hidden />
               링크 복사
@@ -122,7 +124,7 @@ export function EditorHeader({
               type="button"
               variant="outline"
               size="lg"
-              disabled={pending}
+              disabled={pending || conflict === "quote"}
               ref={actionRef}
               onClick={onSave}
             >
@@ -133,7 +135,7 @@ export function EditorHeader({
             <Button
               type="button"
               size="lg"
-              disabled={pending}
+              disabled={pending || conflict !== null}
               onClick={onPublish}
             >
               <Send aria-hidden />

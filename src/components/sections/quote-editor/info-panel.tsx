@@ -343,6 +343,8 @@ export function InfoPanel({
   quoteId,
   alias,
   supplier,
+  supplierRevision,
+  onSupplierSaved,
   seal,
   documentNumber,
   disabled,
@@ -354,6 +356,8 @@ export function InfoPanel({
   quoteId: string
   alias: string
   supplier: Supplier
+  supplierRevision: number | null
+  onSupplierSaved: (supplier: Supplier, version: number) => void
   seal: string | null
   documentNumber: string | null
   disabled: boolean
@@ -429,10 +433,12 @@ export function InfoPanel({
               ]
           )}
         >
-          {editingSupplier ? (
+          {editingSupplier && supplierRevision !== null ? (
             <SupplierCard
               readSupplier={readSupplier}
               supplier={supplier}
+              supplierRevision={supplierRevision}
+              onSupplierSaved={onSupplierSaved}
               seal={seal}
               documentNumber={documentNumber}
               onClose={provider.close}

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
-import { selectedPreviewAccount } from "@/lib/mock/members"
+import { requireMember } from "@/lib/auth/session"
 import type { SupplierImages } from "@/lib/supplier-images"
 import type { MoveTarget, TrashResult, TrashSelection } from "@/lib/quote/trash"
 import type { QuoteFormValues, SaveResult } from "@/lib/quote/types"
@@ -17,6 +17,7 @@ import { quoteStore } from "./store"
 
 const failed = { ok: false, reason: "failed" } as const
 const quoteId = z.uuid()
+const revision = z.int().positive()
 
 async function openDraft(sourceId?: string) {
   const quote = await (
@@ -29,15 +30,18 @@ async function openDraft(sourceId?: string) {
 }
 
 export async function createQuoteAction() {
+  await requireMember()
   return openDraft()
 }
 
 export async function duplicateQuoteAction(id: string) {
+  await requireMember()
   if (!quoteId.safeParse(id).success) return failed
   return openDraft(id)
 }
 
 export async function createFolderAction(name: string) {
+  await requireMember()
   if (typeof name !== "string" || !name.trim()) return failed
   const result = await quoteStore.createFolder(name).catch(() => failed)
   if (result.ok) {
@@ -48,6 +52,7 @@ export async function createFolderAction(name: string) {
 }
 
 export async function setAliasAction(id: string, value: string) {
+  await requireMember()
   if (!quoteId.safeParse(id).success || typeof value !== "string") return failed
   const result = await quoteStore.setAlias(id, value).catch(() => failed)
   if (result.ok) {
@@ -59,16 +64,15 @@ export async function setAliasAction(id: string, value: string) {
 
 export async function saveSupplierAction(
   value: Supplier,
+  expected: number,
   changes?: Partial<SupplierImages>
 ) {
-  if (selectedPreviewAccount()?.status !== "approved") return failed
+  await requireMember()
   const input = supplierSchema.safeParse(value)
-  if (!input.success) return failed
-  const result = await (
-    changes
-      ? quoteStore.saveSupplier(input.data, changes)
-      : quoteStore.saveSupplier(input.data)
-  ).catch(() => failed)
+  if (!input.success || !revision.safeParse(expected).success) return failed
+  const result = await quoteStore
+    .saveSupplier(input.data, expected, changes)
+    .catch(() => failed)
   if (result.ok) {
     revalidatePath("/supplier")
     revalidatePath("/quotes/[id]", "page")
@@ -84,33 +88,53 @@ function refreshQuote(id: string) {
 async function submitQuote(
   id: string,
   values: QuoteFormValues,
-  publish: boolean
+  expected: number,
+  supplierRevision?: number
 ): Promise<SaveResult> {
   const parsed = quoteFormSchema.safeParse(values)
-  if (!quoteId.safeParse(id).success || !parsed.success) return failed
+  if (
+    !quoteId.safeParse(id).success ||
+    !parsed.success ||
+    !revision.safeParse(expected).success
+  )
+    return failed
 
   const result = await (
-    publish
-      ? quoteStore.publish(id, parsed.data)
-      : quoteStore.saveQuote(id, parsed.data)
+    supplierRevision !== undefined
+      ? quoteStore.publish(id, parsed.data, expected, supplierRevision)
+      : quoteStore.saveQuote(id, parsed.data, expected)
   ).catch(() => failed)
   if (!result.ok) return result
   // 번호와 공유 경로는 갱신한 작성 화면에서만 전달합니다.
   refreshQuote(id)
-  return { ok: true }
+  return { ok: true, revision: result.revision, updatedAt: result.updatedAt }
 }
 
-export async function saveQuoteAction(id: string, values: QuoteFormValues) {
-  return submitQuote(id, values, false)
+export async function saveQuoteAction(
+  id: string,
+  values: QuoteFormValues,
+  expected: number
+) {
+  await requireMember()
+  return submitQuote(id, values, expected)
 }
 
-export async function publishQuoteAction(id: string, values: QuoteFormValues) {
-  return submitQuote(id, values, true)
+export async function publishQuoteAction(
+  id: string,
+  values: QuoteFormValues,
+  expected: number,
+  supplierRevision: number
+) {
+  await requireMember()
+  if (!revision.safeParse(supplierRevision).success) return failed
+  return submitQuote(id, values, expected, supplierRevision)
 }
 
-export async function unpublishQuoteAction(id: string) {
-  if (!quoteId.safeParse(id).success) return failed
-  const result = await quoteStore.unpublish(id).catch(() => failed)
+export async function unpublishQuoteAction(id: string, expected: number) {
+  await requireMember()
+  if (!quoteId.safeParse(id).success || !revision.safeParse(expected).success)
+    return failed
+  const result = await quoteStore.unpublish(id, expected).catch(() => failed)
   if (result.ok) refreshQuote(id)
   return result
 }
@@ -120,7 +144,7 @@ const moveTarget = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("folder"),
     name: z.string().trim().min(1),
-    version: z.union([z.uuid(), z.iso.datetime({ offset: true })]).nullable(),
+    version: z.uuid().nullable(),
     quoteIds: z.array(quoteId),
   }),
 ])
@@ -144,18 +168,21 @@ async function updateTrash(request: Promise<TrashResult>) {
 }
 
 export async function moveToTrashAction(target: MoveTarget) {
+  await requireMember()
   const input = moveTarget.safeParse(target)
   if (!input.success) return failed
   return updateTrash(quoteStore.moveToTrash(input.data))
 }
 
 export async function restoreAction(selection: TrashSelection) {
+  await requireMember()
   const input = trashSelection.safeParse(selection)
   if (!input.success) return failed
   return updateTrash(quoteStore.restore(input.data))
 }
 
 export async function purgeAction(selection: TrashSelection) {
+  await requireMember()
   const input = trashSelection.safeParse(selection)
   if (!input.success) return failed
   return updateTrash(quoteStore.purge(input.data))

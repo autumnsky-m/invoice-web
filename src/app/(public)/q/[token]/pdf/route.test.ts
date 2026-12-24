@@ -10,6 +10,11 @@ vi.mock("@/lib/quote-store/store", () => ({
   quoteStore: { getCustomerQuote: vi.fn() },
 }))
 
+const { wait } = vi.hoisted(() => ({ wait: vi.fn(async () => 0) }))
+vi.mock("@/lib/quote-store/export-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/quote-store/export-limit")>()),
+  exportWait: wait,
+}))
 const lookup = vi.mocked(quoteStore.getCustomerQuote)
 const token = "a".repeat(48)
 function get(query = "") {
@@ -128,4 +133,27 @@ describe("고객 PDF 다운로드", () => {
     expect(await expectError(await get(), 503)).toBe(unavailable)
     expect(JSON.stringify(log.mock.calls)).not.toContain(token)
   })
+})
+
+it("고객 링크의 모든 안은 같은 한도를 사용하고 초과 시 대기 시간을 안내합니다", async () => {
+  lookup.mockResolvedValue({ kind: "ok", quote })
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {})
+  const render = vi.spyOn(pdf, "renderQuotePdf")
+  wait.mockResolvedValueOnce(14)
+  const r = await get("?plan=2")
+  expect(wait).toHaveBeenLastCalledWith({
+    kind: "pdf",
+    documentNumber: quote.documentNumber,
+  })
+  expect(r.headers.get("Retry-After")).toBe("14")
+  expect(await expectError(r, 429)).toContain("14초")
+  expect(render).not.toHaveBeenCalled()
+  expect(JSON.stringify(log.mock.calls)).not.toContain(token)
+})
+it("한도 조회 중 발행 취소는 404, 저장소 장애는 503으로 처리합니다", async () => {
+  lookup.mockResolvedValue({ kind: "ok", quote })
+  wait.mockResolvedValueOnce(-1).mockRejectedValueOnce(new Error(token))
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  await expectError(await get(), 404)
+  await expectError(await get(), 503)
 })

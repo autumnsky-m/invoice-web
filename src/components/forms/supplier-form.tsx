@@ -15,10 +15,12 @@ import { SupplierPreview } from "./supplier-preview"
 
 export function SupplierForm({
   supplier,
+  supplierRevision,
   images,
   suggestedSeal,
 }: {
   supplier: Supplier
+  supplierRevision: number
   images: SupplierImages
   suggestedSeal: string | null
 }) {
@@ -32,6 +34,7 @@ export function SupplierForm({
   const { control, submit, isDirty, isSubmitting, reset, saveButton } =
     useSupplierForm(
       supplier,
+      supplierRevision,
       () => setEdits({}),
       imageDirty ? changes : undefined
     )

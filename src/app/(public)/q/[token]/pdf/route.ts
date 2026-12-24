@@ -1,5 +1,6 @@
 import { attachmentHeader, pdfFileName, pdfPlanIndex } from "@/lib/quote/files"
 import { renderQuotePdf } from "@/lib/quote-pdf/document"
+import { exportWait, logExport } from "@/lib/quote-store/export-limit"
 import { quoteStore } from "@/lib/quote-store/store"
 
 export const runtime = "nodejs"
@@ -12,14 +13,20 @@ const headers = {
 }
 
 // 실패 응답은 다운로드로 처리되지 않도록 고정 문구만 담은 HTML로 보냅니다.
-function unavailable(status: 404 | 503) {
+function unavailable(status: 404 | 429 | 503, retryAfter?: number) {
   const missing = status === 404
-  const title = missing
-    ? "링크가 올바르지 않거나 더 이상 사용할 수 없습니다"
-    : "일시적으로 불러오지 못했습니다"
-  const description = missing
-    ? "받으신 링크가 맞는지 다시 확인해 주세요."
-    : "잠시 후 다시 시도해 주세요."
+  const title =
+    status === 429
+      ? "PDF 다운로드 요청이 많습니다"
+      : missing
+        ? "링크가 올바르지 않거나 더 이상 사용할 수 없습니다"
+        : "일시적으로 불러오지 못했습니다"
+  const description =
+    status === 429
+      ? `이 링크에서 1분에 20회까지 다운로드할 수 있습니다. ${retryAfter}초 후 다시 시도해 주세요.`
+      : missing
+        ? "받으신 링크가 맞는지 다시 확인해 주세요."
+        : "잠시 후 다시 시도해 주세요."
   return new Response(
     `<!doctype html><html lang="ko"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -31,7 +38,11 @@ function unavailable(status: 404 | 503) {
     <p>견적서를 보내 드린 담당자에게 문의해 주세요.</p></main></body></html>`,
     {
       status,
-      headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
+      headers: {
+        ...headers,
+        ...(retryAfter ? { "Retry-After": String(retryAfter) } : {}),
+        "Content-Type": "text/html; charset=utf-8",
+      },
     }
   )
 }
@@ -49,7 +60,18 @@ export async function GET(
   const { quote } = result
   const plan = quote.plans[index]
   if (!plan) return unavailable(404)
+  let stage: "limit" | "generate" = "limit"
   try {
+    const wait = await exportWait({
+      kind: "pdf",
+      documentNumber: quote.documentNumber,
+    })
+    if (wait === -1) return unavailable(404)
+    if (wait > 0) {
+      logExport("pdf", "limit", 429)
+      return unavailable(429, wait)
+    }
+    stage = "generate"
     const buffer = await renderQuotePdf(quote, plan)
     const name = pdfFileName(
       quote.documentNumber,
@@ -63,7 +85,7 @@ export async function GET(
       },
     })
   } catch {
-    console.error("견적서 PDF 생성 실패", token.slice(0, 4))
+    logExport("pdf", stage, 503)
     return unavailable(503)
   }
 }

@@ -41,7 +41,7 @@ const quoteFields = z.object({
   notice: z.string(),
   status: quoteStatusSchema,
   shareToken: shareTokenSchema.nullable(),
-  authorId: z.string(),
+  authorId: z.string().nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
   plans: z.array(quotePlanSchema).min(1),

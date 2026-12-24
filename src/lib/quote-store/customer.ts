@@ -1,15 +1,21 @@
 import "server-only"
+import { z } from "zod"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { readImages } from "./images"
 
 import {
   calculatePlan,
   type CalculationConditions,
 } from "@/lib/quote/calculate"
 import type { CustomerQuote } from "@/lib/quote/types"
-import type { SupplierImages } from "@/lib/supplier-images"
+
 import { quoteValidity } from "@/lib/quote/validity"
 import {
   supplierSchema,
-  type Quote,
+  quoteFormSchema,
+  quoteItemSchema,
+  supplierImageIdsSchema,
+  shareTokenSchema,
   type QuotePlan,
 } from "@/lib/validations/quote"
 
@@ -48,41 +54,87 @@ function customerPlan(
   }
 }
 
-// 저장소에서 검증한 발행본 중 고객에게 표시할 필드만 선택합니다.
-export function customerQuoteForToken(
-  quotes: readonly Quote[],
-  token: string,
-  now: Date,
-  loadImages: (ids: Quote["supplierImageIds"]) => SupplierImages
-): CustomerQuoteResult {
-  const quote = quotes.find(
-    (entry) =>
-      entry.shareToken === token &&
-      entry.status === "published" &&
-      entry.trashBatchId === null
-  )
-  if (!quote) return { kind: "notFound" }
-  if (!quote.documentNumber || !quote.supplierSnapshot) return { kind: "error" }
-  return {
-    kind: "ok",
-    quote: {
-      documentNumber: quote.documentNumber,
-      title: quote.title,
-      clientName: quote.clientName,
-      eventPeriod: quote.eventPeriod,
-      venue: quote.venue,
-      paymentTerms: quote.paymentTerms,
-      issueDate: quote.issueDate,
-      validDays: quote.validDays,
-      ...quoteValidity(quote.issueDate, quote.validDays, now),
-      managementRate: quote.managementRate,
-      profitRate: quote.profitRate,
-      notice: quote.notice,
-      supplier: supplierSchema.parse(quote.supplierSnapshot),
-      ...(quote.supplierImageIds && {
-        images: loadImages(quote.supplierImageIds),
-      }),
-      plans: quote.plans.map((plan) => customerPlan(plan, quote)),
-    },
+const issued = quoteFormSchema.extend({
+  documentNumber: z.string().min(1),
+  issueDate: z.iso.date(),
+  validDays: z.number(),
+  managementRate: z.number(),
+  profitRate: z.number(),
+  roundingUnit: z.number(),
+  supplierSnapshot: supplierSchema,
+  supplierImageIds: supplierImageIdsSchema.nullable(),
+  plans: z
+    .array(
+      z.object({
+        name: z.string(),
+        items: z
+          .array(quoteItemSchema.omit({ id: true, position: true }))
+          .min(1),
+      })
+    )
+    .min(1),
+})
+
+export async function getCustomerQuote(
+  token: string
+): Promise<CustomerQuoteResult> {
+  if (!shareTokenSchema.safeParse(token).success) return { kind: "notFound" }
+  try {
+    const { data, error } = await createAdminClient().rpc("customer_quote", {
+      p_token: token,
+    })
+    if (error) throw new Error()
+    if (data === null) return { kind: "notFound" }
+    const quote = issued.parse(data)
+    const {
+      documentNumber,
+      title,
+      clientName,
+      eventPeriod,
+      venue,
+      paymentTerms,
+      issueDate,
+      validDays,
+      managementRate,
+      profitRate,
+      notice,
+    } = quote
+    return {
+      kind: "ok",
+      quote: {
+        documentNumber,
+        title,
+        clientName,
+        eventPeriod,
+        venue,
+        paymentTerms,
+        issueDate,
+        validDays,
+        managementRate,
+        profitRate,
+        notice,
+        ...quoteValidity(issueDate, validDays, new Date()),
+        supplier: quote.supplierSnapshot,
+        images: await readImages(quote.supplierImageIds),
+        plans: quote.plans.map((plan) =>
+          customerPlan(
+            {
+              name: plan.name,
+              items: plan.items.map((item, position) => ({
+                ...item,
+                position,
+                id: String(position),
+              })),
+            },
+            quote
+          )
+        ),
+      },
+    }
+  } catch {
+    console.error(
+      JSON.stringify({ event: "customer_quote", stage: "read", status: 503 })
+    )
+    return { kind: "error" }
   }
 }

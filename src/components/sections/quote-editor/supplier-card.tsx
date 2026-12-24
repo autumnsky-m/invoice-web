@@ -13,19 +13,26 @@ import { SupplierIdentity } from "./document-number"
 
 export function SupplierCard({
   supplier,
+  supplierRevision,
+  onSupplierSaved,
   seal,
   documentNumber,
   readSupplier,
   onClose,
 }: {
   supplier: Supplier
+  supplierRevision: number
+  onSupplierSaved: (supplier: Supplier, version: number) => void
   seal: string | null
   documentNumber: string | null
   readSupplier: React.Ref<() => Supplier>
   onClose: () => void
 }) {
   const { control, getValues, submit, isSubmitting, saveButton } =
-    useSupplierForm(supplier, onClose)
+    useSupplierForm(supplier, supplierRevision, (value, version) => {
+      onSupplierSaved(value, version)
+      onClose()
+    })
 
   useImperativeHandle(readSupplier, () => () => getValues(), [getValues])
 

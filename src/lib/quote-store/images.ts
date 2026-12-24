@@ -9,15 +9,15 @@ import { z } from "zod"
 import {
   imageLimits,
   imageSlots,
-  noImages,
   pngPrefix,
   type ImageSlot,
   type SupplierImages,
 } from "@/lib/supplier-images"
 
-import type { StoreData } from "./schema"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { supplierImageIdsSchema } from "@/lib/validations/quote"
 
-type ImageIds = NonNullable<StoreData["supplier"]["imageIds"]>
+type ImageIds = z.infer<typeof supplierImageIdsSchema>
 const input = z.string().max(490000).startsWith(pngPrefix).nullable().optional()
 const changes = z.strictObject({ logo: input, seal: input })
 
@@ -58,50 +58,82 @@ export async function initialSeal() {
   }
 }
 
-// 한 번 저장한 버전은 수정하지 않고 발행본과 공통 설정이 같은 파일을 참조합니다.
-export async function updateImages(
-  data: StoreData,
-  patch: Partial<SupplierImages>
-) {
-  const parsed = changes.parse(patch)
-  const ids: ImageIds = { ...noImages, ...data.supplier.imageIds }
-  for (const slot of imageSlots) {
-    const value = parsed[slot]
-    if (value === undefined) continue
-    if (value === null) {
-      ids[slot] = null
-      continue
-    }
-    const png = await verifiedPng(slot, value)
-    const id = randomUUID()
-    data.imageFiles ??= {}
-    data.imageFiles[id] = png
-    ids[slot] = id
-  }
-  data.supplier.imageIds = ids
+function bucket() {
+  return createAdminClient().storage.from("supplier-images")
 }
-
-export function readImages(data: StoreData, ids?: ImageIds): SupplierImages {
-  function read(id?: string | null) {
+export async function readImages(
+  ids?: ImageIds | null
+): Promise<SupplierImages> {
+  const read = async (slot: ImageSlot) => {
+    const id = ids?.[slot]
     if (!id) return null
-    const file = data.imageFiles?.[id]
-    if (!file) throw new Error("공급자 이미지를 불러오지 못했습니다.")
-    return file
+    const { data, error } = await bucket().download(
+      `${slot}/${z.uuid().parse(id)}.png`
+    )
+    if (error || !data) throw new Error("공급자 이미지를 불러오지 못했습니다.")
+    return pngPrefix + Buffer.from(await data.arrayBuffer()).toString("base64")
   }
-  return { logo: read(ids?.logo), seal: read(ids?.seal) }
+  const [logo, seal] = await Promise.all([read("logo"), read("seal")])
+  return { logo, seal }
 }
 
-export function pruneImages(data: StoreData) {
-  if (!data.imageFiles) return
-  const used = new Set<string>()
-  for (const ids of [
-    data.supplier.imageIds,
-    ...data.quotes.map((q) => q.supplierImageIds),
-  ]) {
-    if (ids?.seal) used.add(ids.seal)
-    if (ids?.logo) used.add(ids.logo)
+async function removeFiles(paths: string[]) {
+  if (!paths.length) return
+  const { error } = await bucket().remove(paths)
+  if (error) throw new Error()
+}
+
+export async function removeUploads(ids: Partial<ImageIds>) {
+  try {
+    await removeFiles(
+      imageSlots.flatMap((slot) =>
+        ids[slot] ? [`${slot}/${ids[slot]}.png`] : []
+      )
+    )
+  } catch {
+    console.error("새 공급자 이미지 정리 실패")
   }
-  for (const id of Object.keys(data.imageFiles)) {
-    if (!used.has(id)) delete data.imageFiles[id]
+}
+
+export async function uploadImages(input: Partial<SupplierImages>) {
+  const parsed = changes.parse(input)
+  const ids: Partial<ImageIds> = {}
+  try {
+    for (const slot of imageSlots) {
+      const value = parsed[slot]
+      if (value === undefined) continue
+      if (value === null) {
+        ids[slot] = null
+        continue
+      }
+      const png = await verifiedPng(slot, value)
+      const id = randomUUID()
+      const { error } = await bucket().upload(
+        `${slot}/${id}.png`,
+        Buffer.from(png.slice(pngPrefix.length), "base64"),
+        { contentType: "image/png", upsert: false }
+      )
+      if (error) throw new Error("이미지 업로드 실패")
+      ids[slot] = id
+    }
+    return ids
+  } catch (error) {
+    await removeUploads(ids)
+    throw error
+  }
+}
+
+// 공통 설정, 발행 사본과 휴지통 어느 곳에도 쓰이지 않는 등록 버전만 정리합니다.
+export async function pruneImages() {
+  try {
+    const client = createAdminClient()
+    const { data, error } = await client.rpc("unused_supplier_images")
+    if (error) throw new Error()
+    const paths = data.map((row) => row.path)
+    if (paths.some((path) => !/^(logo|seal)\/[a-f0-9-]{36}\.png$/.test(path)))
+      throw new Error()
+    await removeFiles(paths)
+  } catch {
+    console.error("미사용 공급자 이미지 정리 실패")
   }
 }

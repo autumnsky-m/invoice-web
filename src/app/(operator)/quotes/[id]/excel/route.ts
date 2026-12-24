@@ -1,10 +1,11 @@
 import { z } from "zod"
 
-import { selectedPreviewAccount } from "@/lib/mock/members"
+import { getViewer } from "@/lib/auth/session"
 import { checkForExport } from "@/lib/quote/check"
 import { quoteDraftSchema } from "@/lib/quote/draft"
 import { attachmentHeader, excelFileName } from "@/lib/quote/files"
 import { renderQuoteExcel } from "@/lib/quote-excel/workbook"
+import { exportWait, logExport } from "@/lib/quote-store/export-limit"
 import { quoteStore } from "@/lib/quote-store/store"
 import { supplierSchema } from "@/lib/validations/quote"
 
@@ -32,13 +33,16 @@ export async function POST(
   { params }: RouteContext<"/quotes/[id]/excel">
 ) {
   const { id } = await params
-  if (selectedPreviewAccount()?.status !== "approved") return unavailable(403)
+  const { status } = await getViewer()
+  if (status === "unavailable") return unavailable(503)
+  if (status !== "approved") return unavailable(403)
   if (!z.uuid().safeParse(id).success) return unavailable(404)
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
     return unavailable(415)
   const parsed = requestSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return unavailable(400)
 
+  let stage: "read" | "limit" | "generate" = "read"
   try {
     const editor = await quoteStore.getEditor(id)
     if (!editor || editor.kind !== "active") return unavailable(404)
@@ -51,6 +55,16 @@ export async function POST(
         ? input.supplier
         : editor.supplier
     if (!checkForExport(values).ok) return unavailable(400)
+    stage = "limit"
+    const wait = await exportWait({ kind: "excel" })
+    if (wait > 0) {
+      logExport("excel", "limit", 429)
+      return new Response(null, {
+        status: 429,
+        headers: { ...headers, "Retry-After": String(wait) },
+      })
+    }
+    stage = "generate"
     const buffer = await renderQuoteExcel(
       values,
       supplier,
@@ -69,6 +83,7 @@ export async function POST(
       },
     })
   } catch {
+    logExport("excel", stage, 503)
     return unavailable(503)
   }
 }

@@ -2,7 +2,7 @@ import { Trash2 } from "lucide-react"
 import Link from "next/link"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import { connection } from "next/server"
+import { requireMember } from "@/lib/auth/session"
 import { z } from "zod"
 
 import { EmptyState } from "@/components/common/empty-state"
@@ -22,7 +22,7 @@ export default async function QuoteEditorPage({
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
 
-  await connection()
+  await requireMember()
   const editor = await quoteStore.getEditor(id)
   if (!editor) notFound()
   if (editor.kind === "trash") {
@@ -60,6 +60,8 @@ export default async function QuoteEditorPage({
           ? `/q/${quote.shareToken}`
           : null
       }
+      revision={quote.revision}
+      supplierRevision={editor.supplierRevision}
       updatedAt={quote.updatedAt}
       documentNumber={quote.documentNumber}
       alias={quote.alias ?? ""}

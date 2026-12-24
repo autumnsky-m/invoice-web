@@ -1,10 +1,8 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
-import { connection } from "next/server"
+import { requireMember } from "@/lib/auth/session"
 
 import { SupplierForm } from "@/components/forms/supplier-form"
 import { OperatorPageHeader } from "@/components/layout/operator-page-header"
-import { selectedPreviewAccount } from "@/lib/mock/members"
 import { quoteStore } from "@/lib/quote-store/store"
 
 export const metadata: Metadata = {
@@ -12,8 +10,7 @@ export const metadata: Metadata = {
 }
 
 export default async function SupplierPage() {
-  await connection()
-  if (selectedPreviewAccount()?.status !== "approved") notFound()
+  await requireMember()
   return (
     <>
       <OperatorPageHeader title="공급자 정보" />
