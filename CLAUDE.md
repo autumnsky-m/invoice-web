@@ -21,6 +21,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `npm run test:run` | Vitest 1회 실행 (`npm run test`는 감시 모드) |
 | `npx vitest run src/lib/format.test.ts` | 테스트 파일 하나만 실행 (`-t "이름"`으로 케이스 지정) |
 | `npm run format` / `format:check` | Prettier 적용 / 검사 |
+| `npm run check-all` | `typecheck` → `lint` → `format:check` → `test:run`을 순서대로 실행 |
 | `npx shadcn@latest add <name>` | shadcn 컴포넌트 추가 → `src/components/ui/` |
 
 변경 검증 순서: `typecheck` → `lint` → `format:check` → `test:run` → `build`. 화면 동작은 Playwright MCP(`.mcp.json`)로 확인합니다.

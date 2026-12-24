@@ -169,6 +169,7 @@ Supabase 값은 로드맵의 Supabase 연동 단계부터 사용합니다. 그 �
 | `npm run lint` | ESLint 검사 |
 | `npm run typecheck` | 타입 검사 (페이지 주소 타입 생성 포함) |
 | `npm run test` / `npm run test:run` | 단위 테스트 (변경 감시 / 1회 실행) |
+| `npm run check-all` | 타입·린트·포맷 검사와 단위 테스트를 순서대로 실행 |
 | `npm run format` / `npm run format:check` | 코드 포맷 적용 / 검사 (Prettier + Tailwind 클래스 정렬) |
 
 ## Claude Code MCP 서버
