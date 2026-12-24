@@ -133,7 +133,7 @@ npm run dev                  # http://localhost:3000
 | `SUPABASE_SECRET_KEY` | Supabase 비밀 키(`sb_secret_…`). 접근 제한을 건너뛰므로 서버에서만 씁니다. **공유하거나 `NEXT_PUBLIC_`을 붙이지 마세요.** |
 | `SLACK_WEBHOOK_URL`, `SLACK_MENTION_USER_ID` | (선택) Claude Code Slack 알림용. 앱은 쓰지 않습니다. 아래 "Claude Code Slack 알림" 참고 |
 
-Supabase 값은 로드맵의 Supabase 연동 단계부터 사용합니다. 그 전에는 비워 두어도 됩니다.
+Supabase 값은 [Task 020](tasks/020-supabase-project.md)에서 `.env.local`에 직접 입력합니다. 로그인을 연결하기 전까지 앱은 이 값을 사용하지 않습니다.
 
 ## 개발 상태
 
