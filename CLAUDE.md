@@ -132,8 +132,3 @@ L5 Page (app/**/page.tsx) → L4 sections/, forms/ → L3 layout/ · L2 common/ 
 | 폼 상태 / 토스트 / 날짜 | react-hook-form / sonner `toast` / date-fns (`ko` 로케일) |
 
 usehooks-ts의 `useMediaQuery`·`useLocalStorage`는 위 전용 라이브러리와 겹치므로 사용하지 않습니다. `useIsMobile`은 shadcn `sidebar`가 이 이름으로 import하므로 이름을 바꾸지 않습니다.
-
-✅ 작업 완료 체크리스트
-npm run check-all   # 모든 검사 통과 확인
-npm run build       # 빌드 성공 확인
-💡 상세 규칙은 위 개발 가이드 문서들을 참조하세요
