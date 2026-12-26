@@ -427,6 +427,10 @@ export type Database = {
     Functions: {
       account_state: { Args: Record<PropertyKey, never>; Returns: Json }
       apply_membership: { Args: { p_name: string }; Returns: Json }
+      change_quote_alias: {
+        Args: { p_alias: string; p_expected: string; p_id: string }
+        Returns: Json
+      }
       cleanup_ticket: { Args: Record<PropertyKey, never>; Returns: string }
       confirm_recheck: { Args: { p_challenge: string }; Returns: boolean }
       create_folder: { Args: { p_name: string }; Returns: Json }
@@ -481,6 +485,7 @@ export type Database = {
       }
       move_to_trash: { Args: { p_target: Json }; Returns: Json }
       my_membership: { Args: Record<PropertyKey, never>; Returns: Json }
+      open_new_quote: { Args: { p_exclude: string[] }; Returns: string }
       pdf_export_wait: { Args: { p_number: string }; Returns: number }
       profile_photo_path: { Args: { p_photo: string }; Returns: string }
       profile_photo_visible: { Args: { p_photo: string }; Returns: boolean }
