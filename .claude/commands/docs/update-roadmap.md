@@ -1,6 +1,6 @@
 ---
 description: 'ROADMAP.md에서 완료된 작업을 체크하고 진행 상황을 업데이트합니다'
-allowed-tools: ['Read(docs/ROADMAP.md:*)', 'Edit(docs/ROADMAP.md:*)']
+allowed-tools: ['Read(docs/ROADMAP.md)', 'Edit(docs/ROADMAP.md)']
 ---
 
 # Claude 명령어: Update Roadmap
@@ -10,7 +10,7 @@ allowed-tools: ['Read(docs/ROADMAP.md:*)', 'Edit(docs/ROADMAP.md:*)']
 ## 사용법
 
 ```
-/update-roadmap
+/docs:update-roadmap
 ```
 
 ## 프로세스
@@ -20,9 +20,11 @@ allowed-tools: ['Read(docs/ROADMAP.md:*)', 'Edit(docs/ROADMAP.md:*)']
 3. 해당 Task와 하위 체크리스트에 체크 표시 추가
 4. Phase 진행 상황 업데이트
 5. 문서 버전 및 최종 업데이트 날짜 갱신
-6. 진행 상황(X/12 Tasks 완료) 업데이트
+6. 진행 상황(완료 Task 수 / 전체 Task 수) 업데이트
 
 ## 업데이트 규칙
+
+아래 패턴은 예시입니다. 현재 ROADMAP.md의 표기 형식이 다르면 그 형식을 따르고, 진행 상황 표가 있으면 함께 갱신합니다.
 
 ### Task 체크 패턴
 
@@ -78,7 +80,7 @@ allowed-tools: ['Read(docs/ROADMAP.md:*)', 'Edit(docs/ROADMAP.md:*)']
 ### 진행 상황 계산
 
 ```
-전체 Task: 001~012 (12개)
+전체 Task: 파일의 Task 항목을 세어 계산 (폐기한 Task는 제외)
 완료 Task: ✅ 표시가 있는 Task 개수
 진행률: (완료 Task / 전체 Task) * 100
 ```
@@ -91,7 +93,7 @@ allowed-tools: ['Read(docs/ROADMAP.md:*)', 'Edit(docs/ROADMAP.md:*)']
 - **Task 004: 공통 컴포넌트 라이브러리 구축** - 우선순위
   - shadcn/ui 설치 및 설정
   - 기본 UI 컴포넌트 추가
-  - 더미 견적서 데이터 생성 유틸리티
+  - 더미 데이터 생성 유틸리티
 
 **📅 최종 업데이트**: 2025-10-07
 **📊 진행 상황**: Phase 1 완료 (3/12 Tasks 완료)
@@ -103,7 +105,7 @@ allowed-tools: ['Read(docs/ROADMAP.md:*)', 'Edit(docs/ROADMAP.md:*)']
 - **Task 004: 공통 컴포넌트 라이브러리 구축** ✅ - 완료
   - ✅ shadcn/ui 설치 및 설정
   - ✅ 기본 UI 컴포넌트 추가
-  - ✅ 더미 견적서 데이터 생성 유틸리티
+  - ✅ 더미 데이터 생성 유틸리티
 
 **📅 최종 업데이트**: 2025-10-08
 **📊 진행 상황**: Phase 2 진행 중 (4/12 Tasks 완료)
@@ -125,7 +127,7 @@ allowed-tools: ['Read(docs/ROADMAP.md:*)', 'Edit(docs/ROADMAP.md:*)']
    - Phase 4 대기 중
 
 2. **완료율 계산**
-   - 전체 12개 Task 중 완료 개수 자동 카운트
+   - 전체 Task 중 완료 개수 자동 카운트
    - Phase별 완료 Task 수 추적
 
 3. **날짜 자동 갱신**
@@ -135,12 +137,12 @@ allowed-tools: ['Read(docs/ROADMAP.md:*)', 'Edit(docs/ROADMAP.md:*)']
 
 ```bash
 # 커맨드 실행
-/update-roadmap
+/docs:update-roadmap
 
 # 출력 예시:
 현재 미완료 Task 목록:
 - Task 004: 공통 컴포넌트 라이브러리 구축
-- Task 005: 견적서 조회 페이지 UI 구현
+- Task 005: 상세 조회 페이지 UI 구현
 - Task 006: 에러 및 로딩 상태 UI 구현
 ...
 

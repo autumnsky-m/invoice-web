@@ -17,7 +17,7 @@ allowed-tools:
 ## 사용법
 
 ```
-/commit
+/git:commit
 ```
 
 ## 프로세스
