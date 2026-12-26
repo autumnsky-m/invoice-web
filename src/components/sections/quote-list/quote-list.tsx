@@ -10,6 +10,7 @@ import { NewQuoteButton } from "@/components/layout/new-quote-button"
 import { OperatorPageHeader } from "@/components/layout/operator-page-header"
 import { QuoteListEmpty } from "@/components/layout/quote-list-empty"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
+import { useRefreshOnReturn } from "@/hooks/use-refresh-on-return"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatNumber } from "@/lib/format"
@@ -33,20 +34,23 @@ export function QuoteList({
   const { activeProject, restoringProject } = useQuotePreviews()
   const router = useRouter()
   const hasProject = useSearchParams().has("project")
+  useRefreshOnReturn()
 
   const searchRef = useRef<HTMLInputElement>(null)
-  const previousQuotes = useRef(quotes)
+  // 다시 읽어도 견적과 별칭이 같으면 초점을 옮기지 않습니다.
+  const listed = quotes.map((q) => `${q.id}:${q.alias ?? ""}`).join("\n")
+  const previousListed = useRef(listed)
 
   // 검색 중 별칭이 바뀌어 원래 더보기 버튼까지 사라지면 검색창으로 돌아갑니다.
   useEffect(() => {
-    if (previousQuotes.current === quotes) return
-    previousQuotes.current = quotes
+    if (previousListed.current === listed) return
+    previousListed.current = listed
     const frame = requestAnimationFrame(() => {
       if (searchRef.current?.value && document.activeElement === document.body)
         searchRef.current.focus()
     })
     return () => cancelAnimationFrame(frame)
-  }, [quotes])
+  }, [listed])
 
   const versions = new Map(manualFolders.map((f) => [f.name, f.version]))
   const { folders, unfiled } = groupProjects(quotes, [...versions.keys()])

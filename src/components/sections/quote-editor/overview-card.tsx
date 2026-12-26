@@ -280,10 +280,10 @@ export function OverviewFooter({ onClose }: { onClose: () => void }) {
         <Button
           type="button"
           size="lg"
-          aria-label="행사 개요 저장"
+          aria-label="행사 개요 적용"
           onClick={save}
         >
-          저장
+          적용
         </Button>
       </div>
     </div>

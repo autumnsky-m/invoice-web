@@ -15,6 +15,7 @@ import {
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
+import { LinkPending } from "@/components/common/link-pending"
 import { LogoMark } from "@/components/common/logo"
 import { MemberAvatar } from "@/components/common/member-avatar"
 import { NewQuoteButton } from "@/components/layout/new-quote-button"
@@ -207,6 +208,7 @@ export function AppSidebar({
                   <span className="group-data-[collapsible=icon]:sr-only">
                     {label}
                   </span>
+                  <LinkPending className="ml-auto group-data-[collapsible=icon]:hidden" />
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}

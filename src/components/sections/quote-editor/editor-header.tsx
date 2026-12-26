@@ -1,5 +1,13 @@
-import { FileSpreadsheet, Link2, Save, Send, Undo2 } from "lucide-react"
+import {
+  ExternalLink,
+  FileSpreadsheet,
+  Link2,
+  Save,
+  Send,
+  Undo2,
+} from "lucide-react"
 import type { Route } from "next"
+import Link from "next/link"
 import { useFormState } from "react-hook-form"
 import { toast } from "sonner"
 import { useCopyToClipboard } from "usehooks-ts"
@@ -7,9 +15,10 @@ import { useCopyToClipboard } from "usehooks-ts"
 import { QuoteLogo } from "@/components/common/quote-logo"
 import { StatusBadge } from "@/components/common/status-badge"
 import { MobileMenuButton } from "@/components/layout/operator-page-header"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import type { QuoteViewer } from "@/lib/quote/presence"
 import type { QuoteStatus } from "@/lib/validations/quote"
+import { cn } from "@/lib/utils"
 
 import { PresenceAvatars } from "./presence-avatars"
 
@@ -148,6 +157,21 @@ export function EditorHeader({
               <Link2 aria-hidden />
               링크 복사
             </Button>
+            {sharePath && conflict !== "quote" && (
+              <Link
+                href={sharePath}
+                target="_blank"
+                rel="noopener noreferrer"
+                prefetch={false}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "lg" }),
+                  "font-semibold max-sm:flex-auto max-sm:px-2 max-[440px]:[&_svg]:hidden"
+                )}
+              >
+                <ExternalLink aria-hidden />
+                고객 화면 보기
+              </Link>
+            )}
             {exportButton}
           </>
         ) : (

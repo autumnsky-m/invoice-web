@@ -113,6 +113,7 @@ export function ItemRow({
                   )
                 }}
                 rows={1}
+                data-cell={key}
                 placeholder={
                   disabled
                     ? undefined
@@ -169,6 +170,7 @@ export function ItemRow({
             return (
               <>
                 <NumberInput
+                  data-cell={key}
                   id={field.name}
                   name={field.name}
                   ref={field.ref}

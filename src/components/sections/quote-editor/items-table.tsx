@@ -1,6 +1,7 @@
 import { ListPlus, Plus } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form"
+import { useMediaQuery } from "react-responsive"
 
 import { EmptyState } from "@/components/common/empty-state"
 import { Button } from "@/components/ui/button"
@@ -127,6 +128,21 @@ export function ItemsTable({
   const [action, setAction] = useState<GroupAction | null>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
   const focusRow = useRef<number | null>(null)
+  const touch = useMediaQuery({ query: "(pointer: coarse)" })
+
+  // Enter는 같은 칸의 아래 행으로 옮깁니다. 줄바꿈은 Shift+Enter입니다.
+  function moveToNextRow(event: React.KeyboardEvent<HTMLTableElement>) {
+    const target = event.target as HTMLElement
+    const cell = target.dataset.cell
+    if (event.key !== "Enter" || !cell) return
+    // 휴대폰·태블릿의 Enter는 줄바꿈으로 둡니다. 조합 중인 한글은 확정만 합니다.
+    if (touch || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    const cells = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(`[data-cell="${cell}"]`)
+    )
+    cells[cells.indexOf(target) + 1]?.focus()
+  }
 
   // 편집 중인 값은 fields 스냅샷이 아닌 폼에서 읽습니다. 구조 변경 뒤에도 대상 행으로 복귀합니다.
   function commit(
@@ -270,6 +286,7 @@ export function ItemsTable({
           <div className="border-y @max-2xl:[&_[data-slot=table-container]]:overflow-visible @2xl:[&_[data-slot=table-container]]:max-h-[min(67dvh,40rem)] @2xl:[&_[data-slot=table-container]]:scroll-pt-12">
             <Table
               aria-label="견적 내역"
+              onKeyDown={moveToNextRow}
               className="table-fixed @max-2xl:block @2xl:min-w-[60rem]"
             >
               <ItemColumns />

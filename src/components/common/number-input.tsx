@@ -14,6 +14,7 @@ type NumberInputProps = Pick<
   | "aria-describedby"
   | "className"
 > & {
+  "data-cell"?: string
   name: string
   value: number | null
   onValueChange: (value: number | null) => void

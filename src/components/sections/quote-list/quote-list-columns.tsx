@@ -8,6 +8,8 @@ import {
 import { ArrowDown, CircleHelp, FileCheck2, FileText } from "lucide-react"
 import Link from "next/link"
 
+import { LinkPending } from "@/components/common/link-pending"
+
 import { StatusBadge } from "@/components/common/status-badge"
 import {
   Tooltip,
@@ -55,6 +57,7 @@ function QuoteTitle({ quote }: { quote: QuoteListRow }) {
           )}
         >
           {quoteDisplayName(quote)}
+          <LinkPending className="ml-1.5 inline-block align-[-3px]" />
         </Link>
         {quote.alias && quote.title.trim() && (
           <span className="text-xs leading-5 wrap-anywhere whitespace-normal text-muted-foreground">
