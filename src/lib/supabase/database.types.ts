@@ -431,11 +431,13 @@ export type Database = {
       confirm_recheck: { Args: { p_challenge: string }; Returns: boolean }
       create_folder: { Args: { p_name: string }; Returns: Json }
       create_quote: { Args: Record<PropertyKey, never>; Returns: string }
+      create_quote_copy: { Args: { p_body: Json }; Returns: Json }
       customer_quote: { Args: { p_token: string }; Returns: Json }
       duplicate_quote: { Args: { p_source: string }; Returns: string }
       editor_quote: { Args: { p_id: string }; Returns: Json }
       excel_export_wait: { Args: Record<PropertyKey, never>; Returns: number }
       finish_cleanup: { Args: { p_id: string }; Returns: undefined }
+      leave_quote: { Args: { p_tab: string }; Returns: undefined }
       list_quote_rows: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -543,6 +545,7 @@ export type Database = {
           path: string
         }[]
       }
+      watch_quote: { Args: { p_id: string; p_tab: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
