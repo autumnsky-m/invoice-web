@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { profileSchema } from "@/lib/validations/auth"
+import { nameMaxLength, profileSchema } from "@/lib/validations/auth"
 
 import { ProfilePhotoEditor } from "./profile-photo-editor"
 
@@ -81,6 +81,7 @@ function ProfileForm({
         <Input
           id="display-name"
           {...register("name")}
+          maxLength={nameMaxLength}
           autoComplete="off"
           required
           aria-invalid={!!errors.name}

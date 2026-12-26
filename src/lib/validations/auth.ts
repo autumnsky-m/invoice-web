@@ -27,12 +27,21 @@ const mismatch = {
   message: "비밀번호가 일치하지 않습니다.",
 }
 
+// DB의 profiles_name_length 제약과 같은 값입니다.
+export const nameMaxLength = 30
+const memberName = (required: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, required)
+    .max(nameMaxLength, `이름은 ${nameMaxLength}자까지 입력할 수 있습니다.`)
+
 export const profileSchema = z.object({
-  name: z.string().trim().min(1, "표시 이름을 입력해 주세요."),
+  name: memberName("표시 이름을 입력해 주세요."),
 })
 
 export const googleApplicationSchema = z.object({
-  name: z.string().trim().min(1, "이름을 입력해 주세요."),
+  name: memberName("이름을 입력해 주세요."),
 })
 
 export const signupSchema = googleApplicationSchema

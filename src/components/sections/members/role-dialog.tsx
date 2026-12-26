@@ -43,8 +43,19 @@ export function RecheckNotice({ rechecked }: { rechecked: boolean }) {
 }
 
 export function RecheckButton({ admin = false }: { admin?: boolean }) {
+  async function recheck(form: FormData) {
+    const sent = await recheckGoogle(form).then(
+      () => true,
+      actionFallback(false)
+    )
+    if (!sent)
+      toast.error(
+        "Google로 이동하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요."
+      )
+  }
+
   return (
-    <form action={recheckGoogle}>
+    <form action={recheck}>
       <input
         type="hidden"
         name="next"

@@ -12,7 +12,7 @@ import Link from "next/link"
 
 import { MemberAvatar } from "@/components/common/member-avatar"
 import { useAdminDirectory } from "@/components/providers/admin-provider"
-import { formatDate } from "@/lib/format"
+import { formatDate, koreaDate } from "@/lib/format"
 import { filterMembers } from "@/lib/members"
 import { cn } from "@/lib/utils"
 
@@ -143,11 +143,19 @@ export function AdminOverview() {
                       {member.email}
                     </span>
                     <span className="text-xs text-muted-foreground sm:hidden">
-                      {formatDate(member.requestedAt, "yyyy.MM.dd")} 신청
+                      {formatDate(
+                        koreaDate(new Date(member.requestedAt)),
+                        "yyyy.MM.dd"
+                      )}{" "}
+                      신청
                     </span>
                   </div>
                   <span className="hidden text-[13px] text-muted-foreground tabular-nums sm:inline">
-                    {formatDate(member.requestedAt, "yyyy.MM.dd")} 신청
+                    {formatDate(
+                      koreaDate(new Date(member.requestedAt)),
+                      "yyyy.MM.dd"
+                    )}{" "}
+                    신청
                   </span>
                   <span className="ml-1 flex items-center gap-1 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-primary sm:ml-5">
                     검토

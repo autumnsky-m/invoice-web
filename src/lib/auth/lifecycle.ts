@@ -60,7 +60,7 @@ async function encodePhoto(photo: string) {
 export async function saveProfile(name: string, photo?: string | null) {
   const member = await requireMember()
   const parsed = profileSchema.safeParse({ name })
-  if (!parsed.success) return "표시 이름을 입력해 주세요."
+  if (!parsed.success) return parsed.error.issues[0].message
   let change: { id?: string | null } = {}
   if (photo === null) change = { id: null }
   else if (photo !== undefined) {

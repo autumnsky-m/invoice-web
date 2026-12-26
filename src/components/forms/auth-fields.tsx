@@ -50,6 +50,7 @@ export function AuthField<T extends FieldValues>({
   autoComplete,
   placeholder,
   revalidate,
+  maxLength,
 }: {
   control: Control<T>
   name: FieldPath<T>
@@ -57,6 +58,7 @@ export function AuthField<T extends FieldValues>({
   autoComplete: "email" | "name" | "current-password" | "new-password"
   placeholder: string
   revalidate?: FieldPath<T>
+  maxLength?: number
 }) {
   const showPassword = useBoolean()
   const password = autoComplete.endsWith("-password")
@@ -89,6 +91,7 @@ export function AuthField<T extends FieldValues>({
               type={type}
               autoComplete={autoComplete}
               placeholder={placeholder}
+              maxLength={maxLength}
               required
               aria-invalid={!!error}
               aria-describedby={error ? `${id}-error` : undefined}

@@ -62,7 +62,7 @@ export async function applyForMembership(name: string) {
   const viewer = await getViewer()
   if (viewer.status !== "applicant") redirect(homeFor(viewer.status))
   const parsed = googleApplicationSchema.safeParse({ name })
-  if (!parsed.success) return "이름을 입력해 주세요."
+  if (!parsed.success) return parsed.error.issues[0].message
   const client = await createSupabaseClient({ writeCookies: true })
   const { error } = await client.rpc("apply_membership", {
     p_name: parsed.data.name,
@@ -75,8 +75,9 @@ export async function applyForMembership(name: string) {
 
 export async function signOut() {
   const client = await createSupabaseClient({ writeCookies: true })
-  const { error } = await client.auth.signOut({ scope: "local" })
-  if (error) return { ok: false } as const
+  // local 범위는 서버에 알리기 전에 이 기기의 세션부터 지웁니다.
+  // 폐기 요청이 실패해도 로그아웃된 상태이므로 복구본 정리까지 이어 갑니다.
+  await client.auth.signOut({ scope: "local" })
   const store = await cookies()
   store.delete(returnCookie)
   store.delete(recheckCookie)

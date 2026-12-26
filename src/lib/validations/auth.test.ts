@@ -151,6 +151,10 @@ describe("Google 가입 신청", () => {
 describe("프로필 입력", () => {
   it("표시 이름은 공백만 넣을 수 없고 다른 계정 정보는 변경하지 않는다", () => {
     expect(profileSchema.safeParse({ name: "  " }).success).toBe(false)
+    for (const schema of [profileSchema, googleApplicationSchema]) {
+      expect(schema.safeParse({ name: "가".repeat(30) }).success).toBe(true)
+      expect(schema.safeParse({ name: "가".repeat(31) }).success).toBe(false)
+    }
     expect(
       profileSchema.parse({
         name: "  업무용  ",

@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form"
 
 import { actionFallback } from "@/lib/action-fallback"
 import { applyForMembership } from "@/lib/auth/actions"
-import { googleApplicationSchema } from "@/lib/validations/auth"
+import { googleApplicationSchema, nameMaxLength } from "@/lib/validations/auth"
 import { AuthField, AuthForm } from "./auth-fields"
 
 export function GoogleApplication({ name }: { name: string }) {
@@ -36,6 +36,7 @@ export function GoogleApplication({ name }: { name: string }) {
         name="name"
         label="이름"
         autoComplete="name"
+        maxLength={nameMaxLength}
         placeholder="이름을 입력해 주세요"
       />
       <p className="text-sm leading-6 break-keep text-muted-foreground">
