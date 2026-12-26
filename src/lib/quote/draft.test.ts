@@ -138,13 +138,25 @@ describe("브라우저 견적 복구", () => {
     }
   })
 
-  it("발행 상태이거나 보관 내용이 없으면 복구하지 않는다", () => {
+  it("발행 상태에서 버전이 같거나 보관 내용이 없으면 복구하지 않는다", () => {
     expect(
       getQuoteRecovery(draft, id, "published", saved, updatedAt)
     ).toBeNull()
     expect(
       getQuoteRecovery(undefined, id, "draft", saved, updatedAt)
     ).toBeNull()
+  })
+
+  it("작성 중에 다른 회원이 발행해도 남은 입력은 꺼낼 수 있다", () => {
+    expect(
+      getQuoteRecovery(
+        draft,
+        id,
+        "published",
+        saved,
+        "2026-12-23T04:00:00.000Z"
+      )
+    ).toMatchObject({ values: draft.values, serverChanged: true })
   })
 
   it("저장된 견적의 수정 시각이 바뀌면 덮어쓰기 확인이 필요하다", () => {

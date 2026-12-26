@@ -15,6 +15,7 @@ import {
   unpublishQuoteAction,
   saveSupplierAction,
   setAliasAction,
+  saveCopyAction,
 } from "./actions"
 import { quoteStore } from "./store"
 
@@ -35,6 +36,7 @@ vi.mock("./store", async (importOriginal) => ({
     saveQuote: vi.fn(),
     publish: vi.fn(),
     unpublish: vi.fn(),
+    createCopy: vi.fn(),
   },
 }))
 
@@ -100,6 +102,17 @@ it("서버에 저장된 새 견적과 복제본의 ID만 반환한다", async ()
   expect(await createQuoteAction()).toEqual({ ok: true, id })
   expect(await duplicateQuoteAction(id)).toEqual({ ok: true, id })
   expect(await duplicateQuoteAction(id)).toEqual(failed)
+})
+it("새 견적으로 저장하면 목록을 갱신하고 실패하면 갱신하지 않는다", async () => {
+  vi.mocked(quoteStore.createCopy)
+    .mockResolvedValueOnce({ ok: true, id })
+    .mockRejectedValueOnce(new Error("private"))
+  expect(await saveCopyAction(values)).toEqual({ ok: true, id })
+  expect(revalidatePath).toHaveBeenCalledWith("/quotes")
+  vi.mocked(revalidatePath).mockClear()
+  expect(await saveCopyAction(values)).toEqual(failed)
+  expect(await saveCopyAction({ ...values, plans: [] })).toEqual(failed)
+  expect(revalidatePath).not.toHaveBeenCalled()
 })
 it("공급자 변경은 버전과 함께 전달하며 공급자 설정과 작성 화면을 갱신한다", async () => {
   vi.mocked(quoteStore.saveSupplier).mockResolvedValueOnce(ok)
@@ -170,6 +183,7 @@ it("승인되지 않은 요청은 입력 검증과 저장소 접근 전에 모�
     () => moveToTrashAction({ kind: "quote", id: "" }),
     () => restoreAction({ kind: "batch", batchId: "", count: 1 }),
     () => purgeAction({ kind: "batch", batchId: "", count: 1 }),
+    () => saveCopyAction(values),
   ]
   for (const action of actions) {
     requireMember.mockRejectedValueOnce(new Error("접근 차단"))

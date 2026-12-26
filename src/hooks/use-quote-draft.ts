@@ -75,6 +75,8 @@ export function useQuoteDraft(
   const router = useRouter()
   const moved = useRef(false)
   const owned = useRef<BrowserDraft | undefined>(undefined)
+  // 오래된 복구본을 불러온 입력에는 원래의 수정 시각을 남겨 덮어쓰기 대상이 되지 않게 합니다.
+  const stamp = useRef<string | null>(null)
   const [stored, setStored, { removeItem, isPersistent }] =
     useLocalStorageState<BrowserDraft>(key, { serializer })
   const [handled, setHandled] = useState(false)
@@ -123,7 +125,7 @@ export function useQuoteDraft(
     const parsed = quoteDraftSchema.safeParse({
       quoteId: id,
       revision: crypto.randomUUID(),
-      updatedAt,
+      updatedAt: stamp.current ?? updatedAt,
       values: getValues(),
     })
     if (!parsed.success) return
@@ -196,6 +198,7 @@ export function useQuoteDraft(
   function clear() {
     write.cancel()
     setHandled(true)
+    stamp.current = null
     removeOwned(recovery ? stored : undefined)
   }
 
@@ -209,6 +212,7 @@ export function useQuoteDraft(
     if (!recovery) return
     setHandled(true)
     owned.current = stored
+    stamp.current = recovery.serverChanged ? (stored?.updatedAt ?? null) : null
     form.reset(recovery.values, { keepDefaultValues: true })
   }
 

@@ -78,14 +78,17 @@ export function DraftRestoreNotice({
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-warning text-warning-foreground">
                     <Replace className="size-4.5" aria-hidden />
                   </span>
-                  현재 내용을 덮어쓸까요?
+                  {serverChanged
+                    ? "보관한 내용을 불러올까요?"
+                    : "현재 내용을 덮어쓸까요?"}
                 </AlertDialogTitle>
                 <AlertDialogDescription className="leading-6 break-keep">
                   {serverChanged &&
-                    "자동 보관 이후 저장된 견적이 변경되었습니다. "}
+                    "자동 보관 이후 저장된 견적이 변경되었습니다. 불러온 내용은 기존 견적에 덮어쓸 수 없고 새 견적으로만 저장할 수 있습니다. "}
                   {isDirty
                     ? "보관한 내용을 불러오면 지금 수정한 내용은 사라집니다."
-                    : "보관한 내용으로 화면을 바꿉니다. 상단 임시저장을 누르면 기존 견적에 덮어씁니다."}
+                    : !serverChanged &&
+                      "보관한 내용으로 화면을 바꿉니다. 상단 임시저장을 누르면 기존 견적에 덮어씁니다."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter className="flex-row flex-wrap justify-end">
@@ -96,7 +99,7 @@ export function DraftRestoreNotice({
                   disabled={disabled}
                   onClick={onRestore}
                 >
-                  덮어쓰기
+                  {serverChanged ? "불러오기" : "덮어쓰기"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

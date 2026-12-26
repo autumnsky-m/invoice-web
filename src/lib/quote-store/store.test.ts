@@ -28,6 +28,32 @@ beforeEach(() => {
     supplierRevision: 3,
   })
 })
+it("새 견적으로 저장할 때 원본과 겹치지 않는 식별자로 보낸다", async () => {
+  const id = crypto.randomUUID()
+  rpc.mockResolvedValueOnce({ data: { ok: true, id }, error: null })
+  expect(await quoteStore.createCopy(values)).toEqual({ ok: true, id })
+  expect(rpc).toHaveBeenCalledWith("create_quote_copy", expect.anything())
+  const [plan] = rpc.mock.calls[0][1].p_body.plans
+  expect(plan.id).not.toBe(values.plans[0].id)
+  expect(plan.items[0].id).not.toBe(values.plans[0].items[0].id)
+  expect(plan.items[0]).toMatchObject({ name: "진행", quantity: 2, days: 1.5 })
+  expect(values.plans[0].id).toBe(quote.plans[0].id)
+})
+
+it("필수 칸이 비었거나 저장이 거절되면 새 견적을 만들었다고 답하지 않는다", async () => {
+  const invalid = await quoteStore.createCopy({ ...values, title: "" })
+  expect(invalid).toMatchObject({ ok: false, reason: "missing" })
+  expect(rpc).not.toHaveBeenCalled()
+  rpc.mockResolvedValueOnce({
+    data: { ok: false, reason: "invalid" },
+    error: null,
+  })
+  expect(await quoteStore.createCopy(values)).toEqual({
+    ok: false,
+    reason: "failed",
+  })
+})
+
 it("긴 목록은 마지막 페이지까지 빠짐없이 읽는다", async () => {
   const all = Array.from({ length: 205 }, (_, i) => i)
   expect(

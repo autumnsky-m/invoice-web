@@ -11,7 +11,7 @@ import type {
   TrashResult,
   TrashSelection,
 } from "@/lib/quote/trash"
-import type { PublishResult, SaveResult } from "@/lib/quote/types"
+import type { CopyResult, PublishResult, SaveResult } from "@/lib/quote/types"
 import {
   quoteFormSchema,
   shareTokenSchema,
@@ -157,6 +157,32 @@ async function unpublish(id: string, expected: number): Promise<SaveResult> {
   return saved.parse(data)
 }
 
+const copied = z.object({ ok: z.literal(true), id: z.uuid() })
+
+// 저장이 막힌 화면의 입력을 원본을 건드리지 않고 새 견적으로 남깁니다.
+async function createCopy(values: QuoteFormValues): Promise<CopyResult> {
+  const parsed = quoteFormSchema.safeParse(values)
+  if (!parsed.success) return failure
+  const body = parsed.data
+  const check = checkForSave(body)
+  if (!check.ok) return check
+  body.plans.forEach((plan, position) => {
+    // 원본과 겹치지 않도록 안과 품목의 식별자를 새로 만듭니다.
+    plan.id = crypto.randomUUID()
+    plan.position = position
+    plan.items = normalizeItems(plan.items).map((item) => ({
+      ...item,
+      id: crypto.randomUUID(),
+    }))
+  })
+  const client = await createSupabaseClient()
+  const { data, error } = await client.rpc("create_quote_copy", {
+    p_body: body,
+  })
+  const result = copied.safeParse(data)
+  return error || !result.success ? failure : result.data
+}
+
 async function listQuotes() {
   const client = await createSupabaseClient()
   const rows = await pages((from, to) =>
@@ -269,6 +295,7 @@ export const quoteStore = {
     return quote
   },
   duplicateQuote: (source: string) => insert(source),
+  createCopy,
   getQuote,
   getEditor,
   getCustomerQuote,

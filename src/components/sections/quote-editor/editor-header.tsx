@@ -8,7 +8,10 @@ import { QuoteLogo } from "@/components/common/quote-logo"
 import { StatusBadge } from "@/components/common/status-badge"
 import { MobileMenuButton } from "@/components/layout/operator-page-header"
 import { Button } from "@/components/ui/button"
+import type { QuoteViewer } from "@/lib/quote/presence"
 import type { QuoteStatus } from "@/lib/validations/quote"
+
+import { PresenceAvatars } from "./presence-avatars"
 
 export type EditorStatus = {
   status: QuoteStatus
@@ -25,6 +28,8 @@ type EditorHeaderProps = EditorStatus & {
   onSave: () => void
   onPublish: () => void
   onUnpublish: () => void
+  onCheckShare: () => Promise<boolean | null>
+  viewers: QuoteViewer[]
 }
 
 export function EditorHeader({
@@ -39,17 +44,41 @@ export function EditorHeader({
   onSave,
   onPublish,
   onUnpublish,
+  onCheckShare,
+  viewers,
 }: EditorHeaderProps) {
   const { isDirty } = useFormState()
   const [, copy] = useCopyToClipboard()
 
   async function copyShareLink() {
     if (!sharePath) return
-    const copied = await copy(new URL(sharePath, window.location.origin).href)
-    if (copied) {
-      toast.success("견적서 링크를 복사했습니다.")
-    } else {
-      toast.error("링크를 복사하지 못했습니다. 클립보드 권한을 확인해 주세요.")
+    const url = new URL(sharePath, window.location.origin).href
+    const check = onCheckShare()
+    const text = check.then((open) => {
+      if (!open) throw new Error("열리지 않는 링크")
+      return new Blob([url], { type: "text/plain" })
+    })
+    text.catch(() => {})
+    const copied = () => toast.success("견적서 링크를 복사했습니다.")
+
+    try {
+      // Safari는 확인을 기다린 뒤의 복사를 막으므로 확인 중인 값을 먼저 맡깁니다.
+      await navigator.clipboard.write([
+        new ClipboardItem({ "text/plain": text }),
+      ])
+      copied()
+    } catch {
+      const open = await check
+      if (open === false) toast.error("발행이 취소되어 링크가 열리지 않습니다.")
+      else if (open === null)
+        toast.error(
+          "발행 상태를 확인하지 못해 복사하지 않았습니다. 다시 시도해 주세요."
+        )
+      else if (await copy(url)) copied()
+      else
+        toast.error(
+          "링크를 복사하지 못했습니다. 클립보드 권한을 확인해 주세요."
+        )
     }
   }
 
@@ -92,6 +121,9 @@ export function EditorHeader({
             {pending ? "처리 중…" : isDirty && "저장하지 않은 변경 있음"}
           </span>
         </div>
+      </div>
+      <div className="ml-auto empty:hidden">
+        <PresenceAvatars viewers={viewers} />
       </div>
       <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-[440px]:[&_svg]:hidden [&>button]:font-semibold max-sm:[&>button]:flex-auto max-sm:[&>button]:px-2">
         {status === "published" ? (

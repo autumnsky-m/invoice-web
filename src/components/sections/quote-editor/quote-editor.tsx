@@ -1,26 +1,42 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, useTransition } from "react"
-import { FormProvider, useForm, type FieldPath } from "react-hook-form"
+import {
+  FormProvider,
+  useForm,
+  useFormState,
+  type FieldPath,
+} from "react-hook-form"
 import { toast } from "sonner"
 import { useBoolean } from "usehooks-ts"
 
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import { useQuoteDraft } from "@/hooks/use-quote-draft"
+import { useQuotePresence } from "@/hooks/use-quote-presence"
+import { actionFallback } from "@/lib/action-fallback"
 import {
   checkForExport,
   checkForPublish,
   checkForSave,
 } from "@/lib/quote/check"
+import {
+  remoteChange,
+  remoteChangeMessage,
+  type QuoteLive,
+  type RemoteChange,
+} from "@/lib/quote/presence"
 import type { QuoteFieldIssue, QuoteFormValues } from "@/lib/quote/types"
 import {
   publishQuoteAction,
+  saveCopyAction,
   saveQuoteAction,
   unpublishQuoteAction,
 } from "@/lib/quote-store/actions"
 import type { SupplierImages } from "@/lib/supplier-images"
 import { supplierSchema, type Supplier } from "@/lib/validations/quote"
 
+import { ConflictBanner } from "./conflict-banner"
 import { DraftRestoreNotice } from "./draft-restore-notice"
 import { EditorHeader, type EditorStatus } from "./editor-header"
 import { InfoPanel } from "./info-panel"
@@ -41,6 +57,7 @@ type QuoteEditorProps = EditorStatus & {
   supplier: Supplier
   images: SupplierImages
   defaultValues: QuoteFormValues
+  onReload: (revision: number) => void
 }
 
 export function QuoteEditor({
@@ -55,7 +72,9 @@ export function QuoteEditor({
   supplier: initialSupplier,
   images: initialImages,
   defaultValues,
+  onReload,
 }: QuoteEditorProps) {
+  const router = useRouter()
   const { newDraft, finishDraft } = useQuotePreviews()
   const published = status === "published"
   const suggestedTitle =
@@ -88,6 +107,15 @@ export function QuoteEditor({
   const [issues, setIssues] = useState<QuoteFieldIssue[]>([])
   const [overviewKey, setOverviewKey] = useState(0)
   const [tabs, setTabs] = useState({ key: 0, index: 0 })
+  const [remote, setRemote] = useState<RemoteChange | null>(null)
+  const [stale, setStale] = useState(false)
+  const { isDirty } = useFormState({ control: form.control })
+  // 발행본은 잠그되, 불러온 복구본은 새 견적으로 남길 수 있게 고칠 수 있습니다.
+  const locked = published && !stale
+  // 렌더링을 기다리지 않고 이 화면이 만든 버전을 구별합니다.
+  const knownRevision = useRef(revision)
+  const writing = useRef(false)
+  const presence = useQuotePresence(id, watch)
 
   const [exporting, setExporting] = useState(false)
   const readSupplier = useRef<(() => Supplier) | null>(null)
@@ -138,6 +166,27 @@ export function QuoteEditor({
     })
   }
 
+  function watch(live: QuoteLive) {
+    // 저장하는 동안 받은 상태는 자신의 변경일 수 있어 건너뜁니다.
+    if (writing.current) return
+    const change = remoteChange(
+      live,
+      { revision: knownRevision.current, status },
+      remote
+    )
+    if (!change) return
+    draft.persist()
+    setRemote(change)
+    setConflict("quote")
+    unpublishDialog.setFalse()
+    // 알림은 다른 회원이 저장했을 때만 띄웁니다. 발행은 저장을 함께 합니다.
+    if (
+      !change.isSelf &&
+      (change.kind === "saved" || change.kind === "published")
+    )
+      toast.info(remoteChangeMessage(change), { id: "remote-change" })
+  }
+
   function restore() {
     if (!draft.recovery) return
     returnFocus.current = true
@@ -145,7 +194,35 @@ export function QuoteEditor({
     setTabs((prev) => ({ key: prev.key + 1, index: 0 }))
     setOverviewKey((key) => key + 1)
     overviewEdit.setValue(draft.recovery.editOverview)
+    if (draft.recovery.serverChanged) {
+      setStale(true)
+      setConflict("quote")
+    }
     toast.success("이 브라우저에 보관한 내용을 불러왔습니다.")
+  }
+
+  function saveCopy() {
+    if (pending) return
+    const values = form.getValues()
+    const check = checkForSave(values)
+    if (!check.ok) {
+      setIssues(check.fields)
+      return
+    }
+    startTransition(async () => {
+      const result = await saveCopyAction(values).catch(actionFallback(null))
+      if (!result?.ok) {
+        toast.error(
+          "새 견적으로 저장하지 못했습니다. 입력한 내용은 그대로 남아 있습니다."
+        )
+        return
+      }
+      form.reset(values)
+      // 아직 불러오지 않은 복구본은 새 견적에 담기지 않았으므로 남겨 둡니다.
+      if (!draft.recovery) draft.clear()
+      toast.success("내 내용을 새 견적으로 저장했습니다.")
+      router.push(`/quotes/${result.id}`)
+    })
   }
 
   function submit(mode: "save" | "publish") {
@@ -175,6 +252,7 @@ export function QuoteEditor({
       return
     }
 
+    writing.current = true
     startTransition(async () => {
       const failed = () => {
         toast.error(
@@ -205,7 +283,12 @@ export function QuoteEditor({
             if (result.reason === "supplier_conflict") {
               setSupplier(result.latest)
               setConflict("supplier")
-            } else setConflict("quote")
+            } else {
+              setConflict("quote")
+              // 누가 바꿨는지 바로 확인합니다.
+              writing.current = false
+              void presence.refresh()
+            }
             requestAnimationFrame(() =>
               document.getElementById("quote-conflict")?.focus()
             )
@@ -214,6 +297,7 @@ export function QuoteEditor({
           if ("fields" in result) setIssues(result.fields)
           return
         }
+        knownRevision.current = result.revision
         setBase({
           revision: result.revision,
           updatedAt: result.updatedAt,
@@ -226,8 +310,11 @@ export function QuoteEditor({
         toast.success(
           publish ? "견적을 발행했습니다." : "견적을 임시저장했습니다."
         )
+        if (publish) onReload(result.revision)
       } catch {
         failed()
+      } finally {
+        writing.current = false
       }
     })
   }
@@ -297,13 +384,17 @@ export function QuoteEditor({
 
   function unpublish() {
     if (!published || pending) return
+    writing.current = true
     startTransition(async () => {
       const result = await unpublishQuoteAction(id, base.revision).catch(
         () => null
       )
+      if (result?.ok) knownRevision.current = result.revision
+      writing.current = false
       if (result?.ok === false && result.reason === "quote_conflict") {
         unpublishDialog.setFalse()
         setConflict("quote")
+        void presence.refresh()
         return
       }
       if (!result?.ok) {
@@ -312,7 +403,15 @@ export function QuoteEditor({
       }
       unpublishDialog.setFalse()
       toast.success("발행을 취소했습니다. 견적을 수정할 수 있습니다.")
+      onReload(result.revision)
     })
+  }
+
+  // 링크를 복사하기 전에 아직 열리는 주소인지 확인합니다. 확인하지 못하면 null입니다.
+  async function checkShare() {
+    const live = await presence.refresh()
+    if (!live) return null
+    return live.state === "active" && live.status === "published"
   }
 
   return (
@@ -329,6 +428,8 @@ export function QuoteEditor({
         onSave={() => submit("save")}
         onPublish={() => submit("publish")}
         onUnpublish={unpublishDialog.setTrue}
+        onCheckShare={checkShare}
+        viewers={presence.viewers}
       />
       <form
         className="@container flex flex-1 flex-col gap-5 rounded-b-2xl bg-background/60 p-4 lg:p-6"
@@ -336,46 +437,37 @@ export function QuoteEditor({
         aria-busy={pending}
         inert={pending}
       >
-        {conflict && (
+        {conflict === "quote" && (
+          <ConflictBanner
+            quoteId={id}
+            remote={remote}
+            stale={stale}
+            dirty={isDirty}
+            published={published}
+            supplierEditing={!published && supplierEdit.value}
+            pending={pending}
+            onSaveCopy={saveCopy}
+          />
+        )}
+        {conflict === "supplier" && (
           <div
             id="quote-conflict"
             tabIndex={-1}
             role="alert"
             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm leading-6 break-keep"
           >
-            {conflict === "quote" ? (
-              <>
-                <span>
-                  다른 화면에서 견적이 변경되었습니다.{" "}
-                  {published
-                    ? "최신 발행 상태를 확인해 주세요."
-                    : "저장과 발행을 중단했습니다. 입력한 내용은 이 창에 남아 있습니다."}
-                </span>
-                <a
-                  href={`/quotes/${id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-primary underline underline-offset-4"
-                >
-                  새 탭에서 최신본 확인
-                </a>
-              </>
-            ) : (
-              <>
-                <span>
-                  공급자 정보가 변경되었습니다. 최신 정보와 로고·도장을 확인한
-                  뒤 다시 발행해 주세요.
-                </span>
-                <button
-                  id="review-supplier"
-                  type="button"
-                  className="rounded-lg border bg-card px-3 py-2 font-semibold text-primary"
-                  onClick={() => setConflict(null)}
-                >
-                  변경 내용 확인했습니다
-                </button>
-              </>
-            )}
+            <span>
+              공급자 정보가 변경되었습니다. 최신 정보와 로고·도장을 확인한 뒤
+              다시 발행해 주세요.
+            </span>
+            <button
+              id="review-supplier"
+              type="button"
+              className="rounded-lg border bg-card px-3 py-2 font-semibold text-primary"
+              onClick={() => setConflict(null)}
+            >
+              변경 내용 확인했습니다
+            </button>
           </div>
         )}
         {draft.storageUnavailable && (
@@ -409,7 +501,8 @@ export function QuoteEditor({
           }
           seal={images.seal}
           documentNumber={documentNumber}
-          disabled={published}
+          disabled={locked}
+          supplierDisabled={published}
           overviewEdit={overviewEdit}
           supplierEdit={supplierEdit}
           readSupplier={readSupplier}
@@ -420,7 +513,7 @@ export function QuoteEditor({
           index={tabs.index}
           setIndex={(index) => setTabs((prev) => ({ ...prev, index }))}
           pending={pending}
-          disabled={published}
+          disabled={locked}
         />
       </form>
       <MissingFieldsDialog

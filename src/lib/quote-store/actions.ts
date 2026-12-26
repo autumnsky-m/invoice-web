@@ -40,6 +40,15 @@ export async function duplicateQuoteAction(id: string) {
   return openDraft(id)
 }
 
+export async function saveCopyAction(values: QuoteFormValues) {
+  await requireMember()
+  const parsed = quoteFormSchema.safeParse(values)
+  if (!parsed.success) return failed
+  const result = await quoteStore.createCopy(parsed.data).catch(() => failed)
+  if (result.ok) revalidatePath("/quotes")
+  return result
+}
+
 export async function createFolderAction(name: string) {
   await requireMember()
   if (typeof name !== "string" || !name.trim()) return failed

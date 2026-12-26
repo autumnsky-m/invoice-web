@@ -83,6 +83,11 @@ export type SaveResult =
   | { ok: false; reason: "failed" | "quote_conflict" }
   | { ok: false; reason: "supplier_conflict"; latest: SupplierState }
 
+export type CopyResult =
+  | { ok: true; id: string }
+  | Extract<QuoteCheck, { ok: false }>
+  | { ok: false; reason: "failed" }
+
 export type PublishResult = SaveResult & {
   documentNumber?: string
   shareToken?: string

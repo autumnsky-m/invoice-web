@@ -51,17 +51,15 @@ export function getQuoteRecovery(
   saved: QuoteFormValues,
   updatedAt: string
 ) {
-  if (
-    !draft ||
-    draft.quoteId !== id ||
-    status !== "draft" ||
-    sameQuoteValues(draft.values, saved)
-  )
+  if (!draft || draft.quoteId !== id || sameQuoteValues(draft.values, saved))
     return null
+  const serverChanged = draft.updatedAt !== updatedAt
+  // 발행 중에는 그사이 다른 저장이 있어 남은 입력만 다시 꺼낼 수 있게 합니다.
+  if (status !== "draft" && !serverChanged) return null
   const { title, clientName, issueDate } = draft.values
   return {
     values: draft.values,
-    serverChanged: draft.updatedAt !== updatedAt,
+    serverChanged,
     editOverview:
       !title.trim() ||
       !clientName.trim() ||

@@ -348,6 +348,7 @@ export function InfoPanel({
   seal,
   documentNumber,
   disabled,
+  supplierDisabled,
   overviewEdit,
   supplierEdit,
   readSupplier,
@@ -361,12 +362,14 @@ export function InfoPanel({
   seal: string | null
   documentNumber: string | null
   disabled: boolean
+  // 공급자 정보는 견적과 별도로 저장되므로 잠금을 따로 정합니다.
+  supplierDisabled: boolean
   overviewEdit: ReturnType<typeof useBoolean>
   supplierEdit: ReturnType<typeof useBoolean>
   readSupplier: React.Ref<() => Supplier>
 }) {
   const editingOverview = !disabled && overviewEdit.value
-  const editingSupplier = !disabled && supplierEdit.value
+  const editingSupplier = !supplierDisabled && supplierEdit.value
   // 입력 중에는 기존 입력 행에 맞춰 반대쪽 요약의 순서도 유지합니다.
   const summaryOnly = !editingOverview && !editingSupplier
   const overview = useEditorClose(overviewEdit.setFalse)
@@ -449,7 +452,7 @@ export function InfoPanel({
                 title="공급자 정보"
                 icon={Building2}
                 editRef={provider.editRef}
-                onEdit={disabled ? undefined : supplierEdit.setTrue}
+                onEdit={supplierDisabled ? undefined : supplierEdit.setTrue}
               />
               <SupplierIdentity
                 documentNumber={documentNumber}
