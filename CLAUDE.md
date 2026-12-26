@@ -67,8 +67,8 @@ PRD(`docs/PRD.md`)가 정해지면 `starter-optimizer` 서브에이전트(`.clau
 
 공통 루트에 Noto Sans KR과 전역 설정을 두고 `src/app/` 아래 라우트 그룹으로 화면 틀을 나눕니다. 그룹 이름은 주소에 나타나지 않습니다.
 
-- `(operator)`의 프로젝트·견적 작성·공급자 정보에서 `SidebarProvider`가 `sidebar_state` 쿠키를 읽은 초기값을 사용합니다. `SidebarInset`이 main을 렌더링합니다. 메뉴 토글은 프로젝트·공급자 정보의 `OperatorPageHeader`와 작성 화면의 `EditorHeader`에 있습니다. `NewQuoteButton`은 상단과 사이드바가 요청 상태를 공유합니다. 한 번 누르면 서버에 미분류 견적 한 건을 만들고 반환된 주소로 이동합니다.
-- `(operator)/quotes/[id]/page.tsx`는 UUID를 검사하고 `await connection()` 후 `quoteStore.getEditor`로 조회합니다. 잘못된 ID와 없는 견적은 `notFound()`로 처리하며, 휴지통에 있으면 복원 안내만 전달합니다. `QuoteEditor`에는 `quoteFormSchema`로 추린 본문과 식별자·상태·수정 시각·문서번호·별칭을 전달합니다. 공급자는 작성 중에는 공통 정보, 발행 후에는 발행 당시 사본을 전달합니다.
+- `(operator)`의 프로젝트·견적 작성·공급자 정보에서 `SidebarProvider`가 `sidebar_state` 쿠키를 읽은 초기값을 사용합니다. `SidebarInset`이 main을 렌더링합니다. 메뉴 토글은 프로젝트·공급자 정보의 `OperatorPageHeader`와 작성 화면의 `EditorHeader`에 있습니다. `NewQuoteButton`은 상단과 사이드바가 요청 상태를 공유합니다. 한 번 누르면 서버가 손대지 않은 내 빈 견적을 다시 열거나(`open_new_quote`, 이 브라우저에 복구본이 있는 견적은 제외) 미분류 견적 한 건을 만들고 반환된 주소로 이동합니다.
+- `(operator)/quotes/[id]/page.tsx`는 UUID를 검사하고 `requireMember()` 후 `quoteStore.getEditor`로 조회합니다. 잘못된 ID와 없는 견적은 `notFound()`로 처리하며, 휴지통에 있으면 복원 안내만 전달합니다. `QuoteEditorSession`은 처음 받은 값을 유지해 다른 회원의 작업으로 서버가 다시 그려져도 입력이 남게 하고, 내가 발행·발행 취소한 경우에만 화면을 새로 엽니다. `QuoteEditor`에는 `quoteFormSchema`로 추린 본문과 식별자·상태·수정 시각·문서번호·별칭을 전달합니다. 공급자는 작성 중에는 공통 정보, 발행 후에는 발행 당시 사본을 전달합니다.
 - `/quotes`는 `quoteStore.listProjects()`로 직접 만든 폴더의 이름·생성 식별자와 첫 안 총계·별칭·복제본 표시를 포함한 목록을 함께 읽습니다. `QuotePreviewProvider`는 폴더 탐색과 새 견적의 행사명 제안을 관리합니다. 폴더 주소에는 임의 식별자를 쓰고 이름은 같은 탭의 `sessionStorage`에서 복구합니다.
 - `/trash`는 `quoteStore.listTrash()`에서 받은 묶음, 활성 폴더명과 서버 시각으로 그립니다. PostgreSQL 함수가 이동·복원·영구 삭제와 만료를 처리합니다. 발행 중인 견적을 포함한 폴더는 이동할 수 없습니다. 서버는 720시간이 지난 묶음을 조회 및 복원에서 제외하고 예약 작업으로 정리합니다.
 - `lib/quote/projects.ts`에서 공백을 정리한 행사명으로 견적을 묶습니다. 폴더에서 새 견적을 시작하면 행사명만 미리 채우고 상단 임시저장·발행 성공 시 분류합니다. 발행 중에도 수정 가능한 운영자용 별칭은 본문·상태·고객 화면·출력물과 분리합니다.
@@ -105,8 +105,11 @@ L5 Page (app/**/page.tsx) → L4 sections/, forms/ → L3 layout/ · L2 common/ 
 
 - `src/lib/validations/quote.ts`에 견적·안·품목·공급자의 Zod 스키마와 추론 타입을 둡니다. 공통 국문 라벨과 화면별 타입은 `src/lib/quote/`에서 관리합니다.
 - `src/lib/quote-store/actions.ts`에서 생성·복제·임시저장·발행·발행 취소 및 폴더·별칭·공급자·휴지통 변경을 처리하고 성공 후 `revalidatePath`로 관련 화면을 갱신합니다. 별칭과 공급자를 저장해도 견적 본문의 수정 시각을 바꾸지 않습니다. 이동·영구 삭제 후 견적별 복구본을 정리합니다. 발행한 견적의 작성 화면에만 공유 경로를 넘깁니다. 테스트에서만 사용하는 회원 예시는 `tests/member-fixture.ts`에 둡니다.
-- `useQuoteDraft`는 견적 ID별로 `use-local-storage-state`에 폼 값과 기준 수정 시각을 보관합니다. `src/lib/quote/draft.ts`에서 입력 구조와 ID를 확인합니다. 발행한 견적이나 저장된 값과 같은 내용에는 복구 안내를 표시하지 않습니다. 상단 임시저장·발행 성공과 버리기 때 해당 복구본을 지웁니다. 로그아웃과 탈퇴 시 같은 브라우저의 복구본을 정리합니다.
+- `useQuoteDraft`는 견적 ID별로 `use-local-storage-state`에 폼 값과 기준 수정 시각을 보관합니다. `src/lib/quote/draft.ts`에서 입력 구조와 ID를 확인합니다. 저장된 값과 같은 내용에는 복구 안내를 표시하지 않습니다. 발행한 견적에는 보관 뒤 저장본이 바뀐 경우에만 표시합니다. 저장본이 바뀐 뒤 불러온 내용은 원래 수정 시각을 유지하며 새 견적으로만 저장합니다. 상단 임시저장·발행 성공과 버리기 때 해당 복구본을 지웁니다. 로그아웃과 탈퇴 시 같은 브라우저의 복구본을 정리합니다.
 - **저장은 `src/lib/quote-store/`의 함수로만** 합니다. 회원 권한으로 데이터베이스 함수를 호출하고, 제출할 때 읽어 둔 버전을 보냅니다. 버전 충돌 시 자동 재시도하지 않습니다. 고객 발행본 조회와 비공개 파일 처리는 서버 전용 클라이언트를 사용합니다.
+- 저장하지 않은 입력이 있는 화면은 `use-unsaved-guard.ts`의 `useUnsavedGuard`로 알립니다. 운영자 화면에 이동 링크를 추가하면 `onNavigate={guardNavigation}`을 붙이고, 코드로 이동하기 전에는 `confirmLeave()`를 확인합니다. 다른 회원이 먼저 바꾼 별칭·공급자 정보는 덮어쓰지 않습니다.
+- 함께 보는 회원과 저장 알림은 `use-quote-presence.ts`가 `quotes/[id]/presence` 경로를 10초마다 호출해 처리합니다. 서버 액션은 한 번에 하나씩 처리되어 저장을 늦추므로 쓰지 않습니다. 변경 판정은 `lib/quote/presence.ts`의 순수 함수입니다.
+- 화면에서 서버 액션의 실패를 `.catch`할 때는 `lib/action-fallback.ts`의 `actionFallback`을 씁니다(`redirect()`는 그대로 전달).
 - 저장·발행의 필수 칸(PRD "저장"·"발행")은 화면과 서버에서 같은 규칙으로 모두 검사합니다. 비어 있으면 저장하지 않고 빠진 칸을 팝업으로 알립니다.
 - **Supabase**(연동 단계부터): 프로젝트는 `invoice-web` 하나만 씁니다. 같은 조직의 다른 프로젝트는 조회·변경하지 않고, MCP를 호출할 때마다 대상을 확인합니다. 접속 코드는 `src/lib/supabase/`에만 두고, 테이블·RLS·함수는 `supabase/migrations/`에 SQL로 남깁니다. 모든 테이블에 RLS를 켭니다. 견적·안·품목은 데이터베이스 함수 하나로 한 번에 저장합니다. `SUPABASE_SECRET_KEY`는 RLS를 건너뛰므로 서버 전용 코드(고객 링크 조회, 비공개 파일 관리, 정리 작업 호출)에서만 쓰고 `NEXT_PUBLIC_`을 붙이지 않습니다.
 - 업무 공통 레이아웃에 본인 이름과 사진을 전달합니다. `/account/team`에서는 승인된 회원끼리 표시 이름·사진·역할을 조회합니다. `/admin`은 대표 관리자 자격과 Google OTP를 확인합니다. `src/lib/auth/recheck.ts`가 기존 세션과 분리한 Google 재로그인을 처리하고 DB에서 동일 사용자와 10분 이내 여부를 검증합니다.
