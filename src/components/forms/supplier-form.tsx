@@ -1,11 +1,13 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { Building2, LoaderCircle, Phone, Save } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { supplierSaveNotice, useSupplierForm } from "@/hooks/use-supplier-form"
+import { useUnsavedGuard } from "@/hooks/use-unsaved-guard"
 import type { SupplierImages } from "@/lib/supplier-images"
 import { SupplierImageFields } from "./supplier-images"
 import type { Supplier } from "@/lib/validations/quote"
@@ -31,12 +33,27 @@ export function SupplierForm({
   if (current.logo !== images.logo) changes.logo = current.logo
   if (suggestedSeal || current.seal !== images.seal) changes.seal = current.seal
   const imageDirty = Object.keys(changes).length > 0
+  const router = useRouter()
+  // 처음부터 채워 둔 도장 제안은 직접 바꾼 것이 아니므로 세지 않습니다.
+  const shown = { ...images, seal: suggestedSeal ?? images.seal }
+  useUnsavedGuard(
+    (["logo", "seal"] as const).some(
+      (slot) => slot in edits && edits[slot] !== shown[slot]
+    )
+  )
   const { control, submit, isDirty, isSubmitting, reset, saveButton } =
     useSupplierForm(
       supplier,
       supplierRevision,
       () => setEdits({}),
-      imageDirty ? changes : undefined
+      imageDirty ? changes : undefined,
+      (latest) => {
+        const overlapped = (["logo", "seal"] as const).filter(
+          (slot) => slot in edits && latest.images[slot] !== images[slot]
+        )
+        router.refresh()
+        return overlapped.map((slot) => (slot === "logo" ? "로고" : "도장"))
+      }
     )
 
   return (

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { clearQuoteDrafts } from "@/hooks/use-quote-draft"
+import { confirmLeave } from "@/hooks/use-unsaved-guard"
 import { signOut } from "@/lib/auth/actions"
 
 const channel = "invoice:session"
@@ -49,7 +50,8 @@ export function useLogout() {
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   async function logout() {
-    if (pending) return
+    // 로그아웃하면 복구본도 지워지므로 저장 안 한 입력이 있으면 먼저 묻습니다.
+    if (pending || !confirmLeave()) return
     setPending(true)
     setFailed(false)
     const result = await signOut().catch(() => null)

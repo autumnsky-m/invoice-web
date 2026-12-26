@@ -144,7 +144,7 @@ it("초안, 안별 품목과 수동 금액, 복제, 별칭, 저장 충돌과 실
   )
   expect(results.filter((r) => r.ok)).toHaveLength(1)
   expect(results.find((r) => !r.ok)).toMatchObject({ reason: "quote_conflict" })
-  expect((await store.setAlias(q.id, "  제안  ")).ok).toBe(true)
+  expect((await store.setAlias(q.id, "  제안  ", "")).ok).toBe(true)
   const before = await store.getQuote(q.id)
   expect(before).toMatchObject({ revision: 2, alias: "제안" })
   expect(before?.plans[0].items[1]).toMatchObject({
@@ -184,7 +184,7 @@ it("동시 발행, 발행본 잠금, 고객 링크 격리, 취소와 재발행",
     throw new Error("발행 실패")
   expect(r.documentNumber).not.toBe(s.documentNumber)
   expect(r.shareToken).not.toBe(s.shareToken)
-  expect((await store.setAlias(a.id, "운영자")).ok).toBe(true)
+  expect((await store.setAlias(a.id, "운영자", "")).ok).toBe(true)
   expect((await store.saveQuote(a.id, input, r.revision)).ok).toBe(false)
   expect(await store.moveToTrash({ kind: "quote", id: a.id })).toMatchObject({
     reason: "published",

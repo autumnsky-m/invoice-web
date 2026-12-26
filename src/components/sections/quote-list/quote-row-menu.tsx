@@ -41,6 +41,8 @@ export function QuoteRowMenu({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const aliasRef = useRef<HTMLInputElement>(null)
   const aliasEditor = useBoolean()
+  // 창을 연 때의 값을 기준으로 삼아, 그 사이 바뀐 별칭을 덮지 않습니다.
+  const opened = useRef("")
 
   return (
     <>
@@ -53,7 +55,10 @@ export function QuoteRowMenu({
       >
         <DropdownMenuItem
           className="min-h-9 gap-2 px-2.5"
-          onClick={aliasEditor.setTrue}
+          onClick={() => {
+            opened.current = quote.alias ?? ""
+            aliasEditor.setTrue()
+          }}
         >
           <Pencil aria-hidden />
           별칭 변경
@@ -97,7 +102,10 @@ export function QuoteRowMenu({
             aria-busy={saving}
             onSubmit={async (event) => {
               event.preventDefault()
-              if (aliasRef.current && (await save(aliasRef.current.value)))
+              if (!aliasRef.current) return
+              const value = aliasRef.current.value
+              // 충돌하면 창을 닫고 목록에 상대의 값을 보여 줍니다.
+              if ((await save(value, opened.current)) !== "failed")
                 aliasEditor.setFalse()
             }}
           >

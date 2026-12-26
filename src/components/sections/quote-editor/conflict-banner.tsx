@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
+import { guardNavigation } from "@/hooks/use-unsaved-guard"
 import { remoteChangeMessage, type RemoteChange } from "@/lib/quote/presence"
 
 const linkStyle = "font-semibold text-primary underline underline-offset-4"
@@ -57,7 +58,11 @@ export function ConflictBanner({
         )}
         {removed ? (
           !dirty && (
-            <Link href="/quotes" className={linkStyle}>
+            <Link
+              href="/quotes"
+              onNavigate={guardNavigation}
+              className={linkStyle}
+            >
               목록으로
             </Link>
           )

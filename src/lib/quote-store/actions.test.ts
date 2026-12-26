@@ -16,6 +16,7 @@ import {
   saveSupplierAction,
   setAliasAction,
   saveCopyAction,
+  latestSupplierAction,
 } from "./actions"
 import { quoteStore } from "./store"
 
@@ -103,6 +104,17 @@ it("서버에 저장된 새 견적과 복제본의 ID만 반환한다", async ()
   expect(await duplicateQuoteAction(id)).toEqual({ ok: true, id })
   expect(await duplicateQuoteAction(id)).toEqual(failed)
 })
+it("별칭이 그 사이에 바뀌었으면 현재 값을 돌려주고 화면을 갱신한다", async () => {
+  const conflict = {
+    ok: false,
+    reason: "alias_conflict",
+    alias: "상대 값",
+  } as const
+  vi.mocked(quoteStore.setAlias).mockResolvedValueOnce(conflict)
+  expect(await setAliasAction(id, "내 값", "")).toEqual(conflict)
+  expect(quoteStore.setAlias).toHaveBeenCalledWith(id, "내 값", "")
+  expect(revalidatePath).toHaveBeenCalledWith("/quotes")
+})
 it("새 견적으로 저장하면 목록을 갱신하고 실패하면 갱신하지 않는다", async () => {
   vi.mocked(quoteStore.createCopy)
     .mockResolvedValueOnce({ ok: true, id })
@@ -125,7 +137,7 @@ it("공급자 변경은 버전과 함께 전달하며 공급자 설정과 작성
 })
 it("잘못된 폴더명·별칭·공급자 번호를 거절한다", async () => {
   expect(await createFolderAction(" ")).toEqual(failed)
-  expect(await setAliasAction("new", "이름")).toEqual(failed)
+  expect(await setAliasAction("new", "이름", "")).toEqual(failed)
   expect(await saveSupplierAction({ ...emptySupplier, phone: "A" }, 1)).toEqual(
     failed
   )
@@ -175,7 +187,8 @@ it("승인되지 않은 요청은 입력 검증과 저장소 접근 전에 모�
     () => createFolderAction(""),
     () => createQuoteAction(),
     () => duplicateQuoteAction(""),
-    () => setAliasAction("", ""),
+    () => setAliasAction("", "", ""),
+    () => latestSupplierAction(),
     () => saveQuoteAction("", values, 1),
     () => publishQuoteAction("", values, 1, 1),
     () => unpublishQuoteAction("", 1),

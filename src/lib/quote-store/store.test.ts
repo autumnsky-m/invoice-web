@@ -54,6 +54,27 @@ it("필수 칸이 비었거나 저장이 거절되면 새 견적을 만들었다
   })
 })
 
+it("별칭 저장은 알고 있던 값을 함께 보내고 충돌을 그대로 알린다", async () => {
+  const conflict = { ok: false, reason: "alias_conflict", alias: "상대 값" }
+  rpc.mockResolvedValueOnce({ data: conflict, error: null })
+  expect(await quoteStore.setAlias(quote.id, " 내 값 ", "옛 값")).toEqual(
+    conflict
+  )
+  expect(rpc).toHaveBeenCalledWith("change_quote_alias", {
+    p_id: quote.id,
+    p_alias: "내 값",
+    p_expected: "옛 값",
+  })
+  rpc.mockResolvedValueOnce({
+    data: { ok: false, reason: "not_found" },
+    error: null,
+  })
+  expect(await quoteStore.setAlias(quote.id, "내 값", "")).toEqual({
+    ok: false,
+    reason: "failed",
+  })
+})
+
 it("긴 목록은 마지막 페이지까지 빠짐없이 읽는다", async () => {
   const all = Array.from({ length: 205 }, (_, i) => i)
   expect(

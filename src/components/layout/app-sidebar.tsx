@@ -45,6 +45,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { guardNavigation } from "@/hooks/use-unsaved-guard"
 import { cn, isActivePath } from "@/lib/utils"
 
 const menuButtonClass =
@@ -97,7 +98,13 @@ function AccountMenu({ name, photo }: { name: string; photo: string | null }) {
           return (
             <DropdownMenuItem
               key={href}
-              render={<Link href={href} prefetch={false} />}
+              render={
+                <Link
+                  href={href}
+                  prefetch={false}
+                  onNavigate={guardNavigation}
+                />
+              }
               aria-current={pathname === href ? "page" : undefined}
               className={cn(
                 "min-h-11 cursor-pointer gap-2.5 rounded-lg px-3 text-sm font-medium",
@@ -136,7 +143,7 @@ export function AppSidebar({
       label: "프로젝트",
       icon: FolderClosed,
       active: !isNewQuote && isActivePath(pathname, "/quotes"),
-      render: <Link href="/quotes" />,
+      render: <Link href="/quotes" onNavigate={guardNavigation} />,
     },
     {
       label: "새 견적",
@@ -148,13 +155,13 @@ export function AppSidebar({
       label: "공급자 정보",
       icon: Building2,
       active: isActivePath(pathname, "/supplier"),
-      render: <Link href="/supplier" />,
+      render: <Link href="/supplier" onNavigate={guardNavigation} />,
     },
     {
       label: "휴지통",
       icon: Trash2,
       active: isActivePath(pathname, "/trash"),
-      render: <Link href="/trash" />,
+      render: <Link href="/trash" onNavigate={guardNavigation} />,
     },
   ]
 

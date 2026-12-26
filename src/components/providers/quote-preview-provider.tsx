@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner"
 import { useIsClient } from "usehooks-ts"
 
+import { confirmLeave } from "@/hooks/use-unsaved-guard"
 import {
   createQuoteAction,
   duplicateQuoteAction,
@@ -80,6 +81,7 @@ export function QuotePreviewProvider({ children }: { children: ReactNode }) {
   function openDraft(source?: QuoteListRow) {
     // 상단과 사이드바를 연달아 눌러도 첫 요청만 보냅니다.
     if (opening || openingRef.current) return
+    if (!confirmLeave()) return
     openingRef.current = true
     startTransition(async () => {
       const message = source

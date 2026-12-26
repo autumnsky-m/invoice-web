@@ -60,15 +60,33 @@ export async function createFolderAction(name: string) {
   return result
 }
 
-export async function setAliasAction(id: string, value: string) {
+export async function setAliasAction(
+  id: string,
+  value: string,
+  expected: string
+) {
   await requireMember()
-  if (!quoteId.safeParse(id).success || typeof value !== "string") return failed
-  const result = await quoteStore.setAlias(id, value).catch(() => failed)
-  if (result.ok) {
+  if (
+    !quoteId.safeParse(id).success ||
+    typeof value !== "string" ||
+    typeof expected !== "string"
+  )
+    return failed
+  const result = await quoteStore
+    .setAlias(id, value, expected)
+    .catch(() => failed)
+  // 충돌했을 때도 화면이 최신 별칭을 보여 주도록 갱신합니다.
+  if (result.ok || result.reason === "alias_conflict") {
     revalidatePath("/quotes")
     revalidatePath(`/quotes/${id}`)
   }
   return result
+}
+
+/** 저장이 충돌한 화면이 최신 공급자 정보를 받아 옵니다. */
+export async function latestSupplierAction() {
+  await requireMember()
+  return quoteStore.getSupplierSettings().catch(() => null)
 }
 
 export async function saveSupplierAction(

@@ -7,6 +7,7 @@ import {
 } from "@/components/forms/supplier-fields"
 import { Button } from "@/components/ui/button"
 import { supplierSaveNotice, useSupplierForm } from "@/hooks/use-supplier-form"
+import type { SupplierImages } from "@/lib/supplier-images"
 import type { Supplier } from "@/lib/validations/quote"
 
 import { SupplierIdentity } from "./document-number"
@@ -22,17 +23,29 @@ export function SupplierCard({
 }: {
   supplier: Supplier
   supplierRevision: number
-  onSupplierSaved: (supplier: Supplier, version: number) => void
+  onSupplierSaved: (
+    supplier: Supplier,
+    version: number,
+    images?: SupplierImages
+  ) => void
   seal: string | null
   documentNumber: string | null
   readSupplier: React.Ref<() => Supplier>
   onClose: () => void
 }) {
   const { control, getValues, submit, isSubmitting, saveButton } =
-    useSupplierForm(supplier, supplierRevision, (value, version) => {
-      onSupplierSaved(value, version)
-      onClose()
-    })
+    useSupplierForm(
+      supplier,
+      supplierRevision,
+      (value, version) => {
+        onSupplierSaved(value, version)
+        onClose()
+      },
+      undefined,
+      // 최신 값을 작성 화면에도 반영하되 카드는 열어 둔 채 다시 확인받습니다.
+      (latest) =>
+        onSupplierSaved(latest.supplier, latest.supplierRevision, latest.images)
+    )
 
   useImperativeHandle(readSupplier, () => () => getValues(), [getValues])
 

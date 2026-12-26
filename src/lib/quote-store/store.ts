@@ -222,13 +222,24 @@ async function createFolder(value: string) {
   const { data, error } = await client.rpc("create_folder", { p_name: name })
   return error ? failure : created.parse(data)
 }
-async function setAlias(id: string, value: string) {
+const aliasResult = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true) }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.literal("alias_conflict"),
+    alias: z.string(),
+  }),
+])
+// expected는 화면이 알고 있던 별칭입니다. 그 사이에 바뀌었으면 덮어쓰지 않습니다.
+async function setAlias(id: string, value: string, expected: string) {
   const client = await createSupabaseClient()
-  const { data, error } = await client.rpc("set_quote_alias", {
+  const { data, error } = await client.rpc("change_quote_alias", {
     p_id: id,
     p_alias: value.trim(),
+    p_expected: expected,
   })
-  return error || !data ? failure : ({ ok: true } as const)
+  const result = aliasResult.safeParse(data)
+  return error || !result.success ? failure : result.data
 }
 async function listTrash() {
   const client = await createSupabaseClient()

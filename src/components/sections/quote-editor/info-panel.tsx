@@ -17,6 +17,7 @@ import { formatDate, formatNumber, formatPercent } from "@/lib/format"
 import { overviewTextError } from "@/lib/quote/check"
 import { quoteLabels } from "@/lib/quote/labels"
 import { cn } from "@/lib/utils"
+import type { SupplierImages } from "@/lib/supplier-images"
 import type { Supplier } from "@/lib/validations/quote"
 
 import { SupplierIdentity } from "./document-number"
@@ -358,7 +359,11 @@ export function InfoPanel({
   alias: string
   supplier: Supplier
   supplierRevision: number | null
-  onSupplierSaved: (supplier: Supplier, version: number) => void
+  onSupplierSaved: (
+    supplier: Supplier,
+    version: number,
+    images?: SupplierImages
+  ) => void
   seal: string | null
   documentNumber: string | null
   disabled: boolean

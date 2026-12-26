@@ -14,6 +14,7 @@ import { useBoolean } from "usehooks-ts"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import { useQuoteDraft } from "@/hooks/use-quote-draft"
 import { useQuotePresence } from "@/hooks/use-quote-presence"
+import { useUnsavedGuard } from "@/hooks/use-unsaved-guard"
 import { actionFallback } from "@/lib/action-fallback"
 import {
   checkForExport,
@@ -110,6 +111,7 @@ export function QuoteEditor({
   const [remote, setRemote] = useState<RemoteChange | null>(null)
   const [stale, setStale] = useState(false)
   const { isDirty } = useFormState({ control: form.control })
+  useUnsavedGuard(isDirty)
   // 발행본은 잠그되, 불러온 복구본은 새 견적으로 남길 수 있게 고칠 수 있습니다.
   const locked = published && !stale
   // 렌더링을 기다리지 않고 이 화면이 만든 버전을 구별합니다.
@@ -203,6 +205,13 @@ export function QuoteEditor({
 
   function saveCopy() {
     if (pending) return
+    // 새 견적으로 넘어가면 편집 중인 공급자 입력은 사라집니다.
+    if (supplierEdit.value) {
+      toast.info(
+        "공급자 정보 수정을 저장하거나 취소한 뒤 새 견적으로 저장해 주세요."
+      )
+      return
+    }
     const values = form.getValues()
     const check = checkForSave(values)
     if (!check.ok) {
@@ -496,8 +505,12 @@ export function QuoteEditor({
           alias={alias}
           supplier={supplier}
           supplierRevision={supplierRevision}
-          onSupplierSaved={(value, version) =>
-            setSupplier({ supplier: value, supplierRevision: version, images })
+          onSupplierSaved={(value, version, latestImages) =>
+            setSupplier({
+              supplier: value,
+              supplierRevision: version,
+              images: latestImages ?? images,
+            })
           }
           seal={images.seal}
           documentNumber={documentNumber}
