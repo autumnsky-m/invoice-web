@@ -3,17 +3,12 @@ import { StyleSheet, Text, View } from "@react-pdf/renderer"
 
 import { formatCurrency, formatNumber } from "@/lib/format"
 import { groupItems } from "@/lib/quote/group-items"
-import { itemColumns } from "@/lib/quote/item-columns"
+import { resolveItemColumns } from "@/lib/quote/item-columns"
 import { quoteLabels as labels } from "@/lib/quote/labels"
 import type { CustomerQuote } from "@/lib/quote/types"
 
 type Plan = CustomerQuote["plans"][number]
 type Item = Plan["items"][number]
-
-const amountIndex = itemColumns.findIndex(({ key }) => key === "amount")
-const subtotalWidth = itemColumns
-  .slice(0, amountIndex)
-  .reduce((sum, column) => sum + column.width, 0)
 
 const styles = StyleSheet.create({
   table: { fontSize: 8.5, lineHeight: 1.38 },
@@ -58,13 +53,17 @@ function numeric(value: number | null, format = formatNumber) {
   return value === null ? "" : format(value)
 }
 
+type Columns = ReturnType<typeof resolveItemColumns>
+
 function DetailRow({
+  columns,
   row,
   first,
   last,
   heading,
   subtotal,
 }: {
+  columns: Columns
   row: Item
   first: boolean
   last: boolean
@@ -98,14 +97,14 @@ function DetailRow({
         <View
           style={[
             styles.separator,
-            { marginLeft: first ? 0 : itemColumns[0].width + "%" },
+            { marginLeft: first ? 0 : columns[0].width + "%" },
           ]}
         />
       )}
       <View
         style={[styles.row, { alignItems: long ? "flex-start" : "center" }]}
       >
-        {itemColumns.map(({ key, width, align }) => (
+        {columns.map(({ key, width, align }) => (
           <Text
             key={key}
             style={[
@@ -129,11 +128,18 @@ function DetailRow({
 
 export function ItemTable({
   plan,
+  columnWidths,
   children,
 }: {
   plan: Plan
+  columnWidths: CustomerQuote["columnWidths"]
   children: ReactNode
 }) {
+  const columns = resolveItemColumns(columnWidths)
+  const amountIndex = columns.findIndex(({ key }) => key === "amount")
+  const subtotalWidth = columns
+    .slice(0, amountIndex)
+    .reduce((sum, column) => sum + column.width, 0)
   const groups = groupItems(plan.items)
   const amounts = plan.amounts.categorySubtotals
   return (
@@ -146,7 +152,7 @@ export function ItemTable({
           <Text style={{ color: "#5b687e" }}>{labels.introduction}</Text>
         </View>
         <View style={styles.header}>
-          {itemColumns.map(({ key, width }) => (
+          {columns.map(({ key, width }) => (
             <Text key={key} style={[styles.column, { width: width + "%" }]}>
               {labels.item[key]}
             </Text>
@@ -173,7 +179,7 @@ export function ItemTable({
               style={[
                 styles.column,
                 {
-                  width: itemColumns[amountIndex].width + "%",
+                  width: columns[amountIndex].width + "%",
                   textAlign: "right",
                 },
               ]}
@@ -189,6 +195,7 @@ export function ItemTable({
             return (
               <DetailRow
                 key={`${groupIndex}-${i}-${j}`}
+                columns={columns}
                 row={row}
                 first={j === 0}
                 last={lastInGroup && groupIndex === groups.length - 1}

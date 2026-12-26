@@ -328,7 +328,9 @@ export function renderQuotePdf(quote: CustomerQuote, plan: Plan) {
     <Document title={labels.heading} language="ko">
       <Page size="A4" style={styles.page}>
         <Overview quote={quote} plan={plan} />
-        <ItemTable plan={plan}>{!longNotice && totals}</ItemTable>
+        <ItemTable plan={plan} columnWidths={quote.columnWidths}>
+          {!longNotice && totals}
+        </ItemTable>
         {longNotice && totals}
         <View fixed style={[styles.row, styles.footer]}>
           <Text style={{ lineHeight: "11pt" }}>

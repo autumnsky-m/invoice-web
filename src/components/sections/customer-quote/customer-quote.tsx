@@ -83,7 +83,7 @@ function PlanBody({
           {labels.introduction}
         </p>
       </div>
-      <QuoteItems plan={plan} />
+      <QuoteItems plan={plan} columnWidths={quote.columnWidths} />
       <QuoteTotals quote={quote} amounts={plan.amounts} />
     </>
   )

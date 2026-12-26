@@ -49,4 +49,25 @@ it("묶은 항목은 이름만 병합하고 두 내역과 소계는 각 열에 �
   expect(table).toContain(plan.items[1].description)
   expect(table.match(/₩300,000/g)).toHaveLength(4)
   expect(table).toContain("₩600,000")
+  expect(table).toContain("--narrow-width:31%;--width:31%")
+
+  // 저장한 너비가 있으면 그 비율을 쓰고 남는 폭은 내역에 줍니다.
+  const custom = renderToStaticMarkup(
+    <QuoteItems
+      plan={plan}
+      columnWidths={{
+        name: 180,
+        quantity: 50,
+        days: 50,
+        unitPrice: 140,
+        amount: 150,
+        note: 70,
+      }}
+    />
+  )
+  expect(custom).toContain("--narrow-width:18%;--width:18%")
+  // 표가 좁을 때는 단가·금액만 기본 너비를 지키고 그만큼 내역이 좁아집니다.
+  expect(custom).toContain("--narrow-width:34%;--width:36%")
+  expect(custom).toContain("--narrow-width:15%;--width:14%")
+  expect(custom).toContain("--narrow-width:16%;--width:15%")
 })

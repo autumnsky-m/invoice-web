@@ -1,6 +1,8 @@
+import type { CSSProperties } from "react"
+
 import { formatCurrency, formatNumber } from "@/lib/format"
 import { groupItems } from "@/lib/quote/group-items"
-import { itemColumns } from "@/lib/quote/item-columns"
+import { resolveItemColumns } from "@/lib/quote/item-columns"
 import { quoteLabels } from "@/lib/quote/labels"
 import type { CustomerQuote } from "@/lib/quote/types"
 
@@ -67,8 +69,23 @@ function ItemDetails({ row }: { row: Item }) {
   )
 }
 
-export function QuoteItems({ plan }: { plan: Plan }) {
+export function QuoteItems({
+  plan,
+  columnWidths,
+}: {
+  plan: Plan
+  columnWidths?: CustomerQuote["columnWidths"]
+}) {
   const groups = groupItems(plan.items)
+  const columns = resolveItemColumns(columnWidths)
+  // 표가 좁을 때 단가·금액이 기본 너비(15%·16%)보다 좁으면 금액이 두 줄로 나뉩니다.
+  const narrow = resolveItemColumns(
+    columnWidths && {
+      ...columnWidths,
+      unitPrice: Math.max(columnWidths.unitPrice, 150),
+      amount: Math.max(columnWidths.amount, 160),
+    }
+  )
   const subtotals = new Map(
     plan.amounts.categorySubtotals.map(({ category, amount }) => [
       category,
@@ -85,7 +102,7 @@ export function QuoteItems({ plan }: { plan: Plan }) {
   }
 
   return (
-    <div className="min-w-0 text-sm wrap-anywhere break-keep tabular-nums">
+    <div className="@container min-w-0 text-sm wrap-anywhere break-keep tabular-nums">
       {/* 구분별로 행 그룹을 나누고 직접 연결한 내역의 항목명만 병합합니다. */}
       <table
         aria-label={quoteLabels.itemsHeading}
@@ -93,8 +110,18 @@ export function QuoteItems({ plan }: { plan: Plan }) {
       >
         <thead className="border-b bg-muted/75 text-center text-muted-foreground [&_th]:font-semibold">
           <tr>
-            {itemColumns.map(({ key, width }) => (
-              <th key={key} scope="col" style={{ width: width + "%" }}>
+            {columns.map(({ key, width }, i) => (
+              <th
+                key={key}
+                scope="col"
+                className="w-(--narrow-width) @min-[58rem]:w-(--width)"
+                style={
+                  {
+                    "--narrow-width": narrow[i].width + "%",
+                    "--width": width + "%",
+                  } as CSSProperties
+                }
+              >
                 {labels[key]}
               </th>
             ))}
@@ -128,10 +155,10 @@ export function QuoteItems({ plan }: { plan: Plan }) {
                     </th>
                   )}
                   <td className="whitespace-pre-wrap">{row.description}</td>
-                  <td className="text-center">
+                  <td className="text-center whitespace-nowrap">
                     {row.quantity !== null && formatNumber(row.quantity)}
                   </td>
-                  <td className="text-center">
+                  <td className="text-center whitespace-nowrap">
                     {row.days !== null && formatNumber(row.days)}
                   </td>
                   <td className="text-right">
