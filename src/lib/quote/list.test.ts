@@ -29,6 +29,7 @@ const quote = {
   managementRate: 0.1,
   profitRate: 0.1,
   roundingUnit: 10,
+  columnWidths: null,
   plans: [
     { id: "a", name: "1안", position: 0, items: [item] },
     {

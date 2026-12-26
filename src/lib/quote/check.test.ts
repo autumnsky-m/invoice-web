@@ -44,6 +44,7 @@ const values: QuoteFormValues = {
   managementRate: 0,
   profitRate: 0,
   roundingUnit: 1,
+  columnWidths: null,
   plans: [plan],
 }
 

@@ -37,6 +37,7 @@ const quote: CustomerQuote = {
   managementRate: 0,
   profitRate: 0,
   notice: "",
+  columnWidths: null,
   supplier: {
     companyName: "㈜예시",
     businessNumber: "",

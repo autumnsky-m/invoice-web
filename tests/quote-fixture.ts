@@ -29,6 +29,7 @@ export function sampleQuote(): Quote & { revision: number } {
     managementRate: 0,
     profitRate: 0.1,
     roundingUnit: 1,
+    columnWidths: null,
     notice: "※ 상기 견적은 행사 내용에 따라 변경될 수 있습니다.",
     status: "draft",
     shareToken: null,
@@ -53,6 +54,7 @@ export function body(quote: Quote) {
     managementRate: 0,
     profitRate: 0.1,
     roundingUnit: 1,
+    columnWidths: null,
     plans: [
       {
         id: quote.plans[0].id,

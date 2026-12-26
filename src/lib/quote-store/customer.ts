@@ -98,6 +98,7 @@ export async function getCustomerQuote(
       managementRate,
       profitRate,
       notice,
+      columnWidths,
     } = quote
     return {
       kind: "ok",
@@ -113,6 +114,7 @@ export async function getCustomerQuote(
         managementRate,
         profitRate,
         notice,
+        columnWidths,
         ...quoteValidity(issueDate, validDays, new Date()),
         supplier: quote.supplierSnapshot,
         images: await readImages(quote.supplierImageIds),

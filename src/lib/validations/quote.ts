@@ -1,5 +1,24 @@
 import { z } from "zod"
 
+import {
+  columnMinimums,
+  descriptionMinimum,
+  descriptionWidth,
+} from "@/lib/quote/item-columns"
+
+// 품목 표에서 직접 조정한 열 너비입니다. 값이 없으면 화면별 기본 너비를 씁니다.
+const columnWidth = (minimum: number) => z.int().min(minimum)
+export const columnWidthsSchema = z
+  .strictObject({
+    name: columnWidth(columnMinimums.name),
+    quantity: columnWidth(columnMinimums.quantity),
+    days: columnWidth(columnMinimums.days),
+    unitPrice: columnWidth(columnMinimums.unitPrice),
+    amount: columnWidth(columnMinimums.amount),
+    note: columnWidth(columnMinimums.note),
+  })
+  .refine((widths) => descriptionWidth(widths) >= descriptionMinimum)
+
 export const quoteStatusSchema = z.enum(["draft", "published"])
 export const shareTokenSchema = z.string().regex(/^[0-9a-f]{48}$/)
 
@@ -39,6 +58,7 @@ const quoteFields = z.object({
   profitRate: z.number(),
   roundingUnit: z.number(),
   notice: z.string(),
+  columnWidths: columnWidthsSchema.nullable().default(null),
   status: quoteStatusSchema,
   shareToken: shareTokenSchema.nullable(),
   authorId: z.string().nullable(),
@@ -56,6 +76,7 @@ export const quoteFormSchema = quoteFields
     venue: true,
     paymentTerms: true,
     notice: true,
+    columnWidths: true,
     plans: true,
   })
   .extend({

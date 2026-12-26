@@ -37,6 +37,7 @@ const saved = quoteFormSchema.parse({
   managementRate: 0,
   profitRate: 0.1,
   roundingUnit: 1,
+  columnWidths: null,
   plans: [plan],
 })
 const draft = quoteDraftSchema.parse({

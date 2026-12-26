@@ -53,6 +53,7 @@ export type CustomerQuote = Pick<
   | "managementRate"
   | "profitRate"
   | "notice"
+  | "columnWidths"
 > & {
   documentNumber: string
   expiresOn: string
