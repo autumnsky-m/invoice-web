@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { actionFallback } from "@/lib/action-fallback"
 import { recheckGoogle } from "@/lib/auth/actions"
 import { changeMember } from "@/lib/auth/lifecycle"
 import { actionLabels, type RoleAction } from "@/lib/members"
@@ -97,7 +98,9 @@ export function RoleDialog({
   const needsCheck = action !== "cancel" && action !== "decline" && !rechecked
   function confirm() {
     start(async () => {
-      const result = await changeMember(action, id, true)
+      const result = await changeMember(action, id, true).catch(
+        actionFallback("failed" as const)
+      )
       onClose()
       if (result === "ok")
         toast.success(labels[action] + " 처리가 완료되었습니다.")

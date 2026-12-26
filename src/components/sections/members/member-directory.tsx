@@ -2,6 +2,7 @@
 
 import { ChevronDown, Search, Users, X } from "lucide-react"
 import { useRef, useState, useTransition } from "react"
+import { actionFallback } from "@/lib/action-fallback"
 import { changeMember } from "@/lib/auth/lifecycle"
 import { RoleDialog, RecheckNotice } from "./role-dialog"
 import { TransferNotice } from "./transfer-notice"
@@ -119,10 +120,11 @@ export function MemberDirectory({
     if (!selected || pending) return
     const { member, action } = selected
     start(async () => {
-      const result =
+      const result = await (
         action === "remove" || action === "purge"
-          ? await changeMember(action, member.id, true)
-          : await reviewMembership(member.id, action)
+          ? changeMember(action, member.id, true)
+          : reviewMembership(member.id, action)
+      ).catch(actionFallback("failed" as const))
       setSelected(null)
       if (result === "ok")
         toast.success(`${actionLabels[action]} 처리했습니다.`)

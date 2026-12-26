@@ -6,6 +6,7 @@ import { useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
+import { actionFallback } from "@/lib/action-fallback"
 import { saveProfile } from "@/lib/auth/lifecycle"
 import { Button } from "@/components/ui/button"
 import {
@@ -53,6 +54,10 @@ function ProfileForm({
         const error = await saveProfile(
           values.name,
           photo === viewer.photo ? undefined : photo
+        ).catch(
+          actionFallback(
+            "프로필을 저장하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요."
+          )
         )
         if (error) {
           toast.error(error)

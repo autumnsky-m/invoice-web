@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { finishLogout } from "@/components/sections/auth/logout"
+import { actionFallback } from "@/lib/action-fallback"
 import { changeMember } from "@/lib/auth/lifecycle"
 import { RecheckButton } from "./role-dialog"
 
@@ -94,14 +95,20 @@ export function WithdrawalSection({
                 disabled={!agreed || busy}
                 onClick={() =>
                   start(async () => {
-                    const result = await changeMember("withdraw", id, agreed)
+                    const result = await changeMember(
+                      "withdraw",
+                      id,
+                      agreed
+                    ).catch(actionFallback(null))
                     if (result === "ok" || result === "queued")
                       return finishLogout(result === "ok" ? "done" : "queued")
                     setOpen(false)
                     toast.error(
                       result === "recheck"
                         ? "본인 확인 시간이 만료되었습니다. 다시 확인해 주세요."
-                        : "탈퇴하지 못했습니다. 현재 권한을 확인해 주세요."
+                        : result
+                          ? "탈퇴하지 못했습니다. 현재 권한을 확인해 주세요."
+                          : "탈퇴 결과를 확인하지 못했습니다. 새로고침 후 상태를 확인해 주세요."
                     )
                   })
                 }

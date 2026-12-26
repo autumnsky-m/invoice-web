@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
+import { actionFallback } from "@/lib/action-fallback"
 import { applyForMembership } from "@/lib/auth/actions"
 import { googleApplicationSchema } from "@/lib/validations/auth"
 import { AuthField, AuthForm } from "./auth-fields"
@@ -22,7 +23,11 @@ export function GoogleApplication({ name }: { name: string }) {
       submitLabel={isSubmitting ? "신청 중…" : "가입 신청"}
       disabled={isSubmitting}
       onSubmit={handleSubmit(async (values) => {
-        const message = await applyForMembership(values.name)
+        const message = await applyForMembership(values.name).catch(
+          actionFallback(
+            "가입 신청을 보내지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요."
+          )
+        )
         setError("name", { message })
       })}
     >

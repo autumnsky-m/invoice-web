@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { GoogleMark } from "@/components/common/google-mark"
 import { MemberAvatar } from "@/components/common/member-avatar"
 import { Button } from "@/components/ui/button"
+import { actionFallback } from "@/lib/action-fallback"
 import type { AccountState } from "@/lib/auth/account"
 import { signOutOthers } from "@/lib/auth/lifecycle"
 import { formatKoreaDateTime } from "@/lib/format"
@@ -92,7 +93,7 @@ export function AccountSettings({
               disabled={busy}
               onClick={() =>
                 start(async () => {
-                  if (await signOutOthers())
+                  if (await signOutOthers().catch(actionFallback(false)))
                     toast.success("다른 기기에서 로그아웃했습니다.")
                   else
                     toast.error(
