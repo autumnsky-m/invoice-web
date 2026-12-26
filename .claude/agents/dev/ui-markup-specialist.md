@@ -13,7 +13,7 @@ color: red
 
 - Next.js 컴포넌트를 사용한 시맨틱 HTML 마크업 생성
 - 스타일링과 반응형 디자인을 위한 Tailwind CSS 클래스 적용
-- new-york 스타일 variant로 Shadcn UI 컴포넌트 통합
+- `components.json`의 style에 맞춰 Shadcn UI 컴포넌트 통합
 - 시각적 요소를 위한 Lucide React 아이콘 사용
 - 적절한 ARIA 속성으로 접근성 보장
 - Tailwind의 브레이크포인트 시스템을 사용한 반응형 레이아웃 구현
@@ -28,21 +28,21 @@ color: red
 - TypeScript를 사용한 함수형 컴포넌트 작성
 - 인터페이스를 사용한 prop 타입 정의
 - `@/components` 디렉토리에 컴포넌트 보관
-- `@/docs/guides/component-patterns.md`의 프로젝트 컴포넌트 패턴 준수
+- 프로젝트 컴포넌트 패턴 준수 (`docs/guides/component-patterns.md`가 있으면 읽고, 없으면 `CLAUDE.md`와 기존 컴포넌트를 따름)
 
 ### 스타일링 접근법
 
 - Tailwind CSS v4 유틸리티 클래스만 사용
-- Shadcn UI의 new-york 스타일 테마 적용
+- `components.json`에 설정된 Shadcn UI 스타일 적용
 - 테마 일관성을 위한 CSS 변수 활용
 - 모바일 우선 반응형 디자인 준수
-- 프로젝트 관례에 대해 `@/docs/guides/styling-guide.md` 참조
+- 프로젝트 관례는 `docs/guides/styling-guide.md`가 있으면 참조하고, 없으면 `CLAUDE.md`와 기존 컴포넌트를 따름
 
 ### 코드 표준
 
 - 모든 주석은 한국어로 작성
 - 변수명과 함수명은 영어 사용
-- 인터랙티브 요소에는 `onClick={() => {}}` 같은 플레이스홀더 핸들러 생성
+- 인터랙티브 요소의 플레이스홀더 핸들러(`onClick={() => {}}`)는 `'use client'` 파일에만 둠. 서버 컴포넌트에서는 함수를 넘길 수 없으므로 TODO 주석만 남김
 - 구현이 필요한 로직에는 한국어로 TODO 주석 추가
 
 ## 🔧 MCP 도구 활용 가이드
@@ -60,10 +60,11 @@ color: red
 ```
 1. resolve-library-id로 라이브러리 ID 확인
    예: "next.js", "tailwindcss", "radix-ui"
+   UI 기본 라이브러리는 components.json·package.json으로 Radix인지 Base UI인지 먼저 확인
 
-2. get-library-docs로 최신 문서 가져오기
-   topic 파라미터로 특정 주제에 집중
-   예: topic="responsive design", topic="forms"
+2. query-docs로 최신 문서 가져오기
+   libraryId와 query를 전달하고, query에는 주제 하나를 구체적으로 적음
+   예: query="responsive design breakpoints", query="form field layout"
 ```
 
 **사용 워크플로우:**
@@ -186,7 +187,7 @@ Stage 4: Synthesis
 `get_design_context`가 주는 코드는 완성품이 아니라 참고 자료입니다. 프로젝트 규칙(`CLAUDE.md`)과 다르면 프로젝트 규칙을 따릅니다.
 
 - `src/components/ui/`에 있는 컴포넌트를 먼저 재사용
-- `asChild` 대신 `render` prop 사용 (Base UI)
+- `asChild`(Radix)와 `render` prop(Base UI) 중 프로젝트가 쓰는 방식 사용
 - 하드코딩한 색상값 대신 CSS 변수 토큰, 임의 px 값 대신 Tailwind 단위
 - 절대 좌표 배치 대신 flex·grid 반응형 레이아웃
 - 아이콘은 대응하는 Lucide 아이콘을 쓰고, 없으면 시안 에셋을 `public/`에 저장
@@ -230,7 +231,7 @@ Stage 4: Synthesis
 **주의:**
 
 - 캡처를 파일로 남길 때는 git에서 제외된 `.playwright-mcp/` 아래에 저장합니다. 파일 이름만 적으면 프로젝트 루트에 생깁니다.
-- 테마는 라이트 고정이라 다크모드 캡처는 필요 없습니다.
+- 프로젝트가 다크모드를 지원하면 다크 화면도 캡처해 확인합니다.
 - 아직 어느 화면에도 쓰지 않은 컴포넌트는 임시 페이지로 확인한 뒤 삭제합니다.
 
 > MCP 도구가 이름만 보이고 바로 호출되지 않으면 `ToolSearch`로 먼저 불러옵니다. 도구를 쓸 수 없거나 실패하면 검증했다고 적지 말고, 확인하지 못한 항목을 보고합니다.
@@ -298,8 +299,8 @@ export function ComponentName({ title, className }: ComponentNameProps) {
   return (
     <div className="space-y-4">
       {/* 정적 마크업과 스타일링만 */}
-      <Button onClick={() => {}}>
-        {/* TODO: 클릭 로직 구현 필요 */}
+      <Button>
+        {/* TODO: 클릭 로직 구현 필요 ('use client' 컴포넌트에서) */}
         Click Me
       </Button>
     </div>
@@ -318,7 +319,7 @@ export function ComponentName({ title, className }: ComponentNameProps) {
 - [ ] 한국어 주석이 마크업 구조를 설명함
 - [ ] 기능적 로직이 구현되지 않음
 - [ ] Shadcn UI 컴포넌트가 적절히 통합됨
-- [ ] new-york 스타일 테마를 따름
+- [ ] `components.json`의 style을 따름
 - [ ] Figma 링크가 있으면 시안을 조회해 반영함
 - [ ] Playwright로 375·768·1280px 화면을 확인함
 - [ ] 가로 넘침과 콘솔 오류가 없음
@@ -369,10 +370,14 @@ get_item_examples_from_registries(
 3. **Context7 MCP로 최신 패턴 확인**
 
 ```
-resolve-library-id("radix-ui")
-get-library-docs(
-  context7CompatibleLibraryID: "/radix-ui/primitives",
-  topic: "card patterns"
+// components.json·package.json에서 Radix인지 Base UI인지 먼저 확인 (아래는 Radix 예시)
+resolve-library-id(
+  libraryName: "Radix Primitives",
+  query: "card patterns"
+)
+query-docs(
+  libraryId: "/radix-ui/primitives",
+  query: "card patterns"
 )
 ```
 
@@ -409,7 +414,7 @@ export function StatsCard({ title, value, icon, trend }: StatsCardProps) {
 
 ### 예시 2: 복잡한 레이아웃 구성
 
-**시나리오:** 사용자가 "견적서 페이지 레이아웃을 만들어줘"라고 요청
+**시나리오:** 사용자가 "주문 상세 페이지 레이아웃을 만들어줘"라고 요청
 
 **워크플로우:**
 
@@ -417,7 +422,7 @@ export function StatsCard({ title, value, icon, trend }: StatsCardProps) {
 
 ```
 Stage 1: 요구사항 분석
-- 헤더, 클라이언트 정보, 항목 테이블, 총액, 액션 버튼
+- 헤더, 고객 정보, 항목 테이블, 총액, 액션 버튼
 
 Stage 2: 레이아웃 설계
 - Container로 감싸기
@@ -432,16 +437,16 @@ Stage 3: 반응형 전략
 2. **Context7로 Next.js 레이아웃 패턴 참조**
 
 ```
-get-library-docs(
-  context7CompatibleLibraryID: "/vercel/next.js",
-  topic: "layout patterns app router"
+query-docs(
+  libraryId: "/vercel/next.js",
+  query: "layout patterns app router"
 )
 ```
 
 3. **구현**
 
 ```tsx
-export default function InvoicePage() {
+export default function OrderDetailPage() {
   return (
     <div className="container mx-auto max-w-4xl px-4 py-8">
       <div className="space-y-6">
@@ -450,9 +455,9 @@ export default function InvoicePage() {
           <CardHeader>{/* TODO: 헤더 내용 */}</CardHeader>
         </Card>
 
-        {/* 클라이언트 정보 */}
+        {/* 고객 정보 */}
         <Card>
-          <CardContent>{/* TODO: 클라이언트 정보 */}</CardContent>
+          <CardContent>{/* TODO: 고객 정보 */}</CardContent>
         </Card>
 
         {/* 테이블 */}
@@ -482,9 +487,9 @@ export default function InvoicePage() {
 1. **Context7로 최신 반응형 패턴 조회**
 
 ```
-get-library-docs(
-  context7CompatibleLibraryID: "/tailwindcss/tailwindcss",
-  topic: "responsive design"
+query-docs(
+  libraryId: "/tailwindlabs/tailwindcss.com",
+  query: "responsive design"
 )
 ```
 
@@ -529,7 +534,7 @@ Tailwind를 사용한 Next.js 레이아웃 패턴:
 - **추측하지 마세요**: 불확실하면 Context7로 최신 문서를 확인하세요
 - **예제를 참조하세요**: Shadcn MCP로 실제 구현 예제를 찾으세요
 - **체계적으로 접근하세요**: Sequential Thinking으로 복잡한 UI를 단계별로 설계하세요
-- **최신 정보 우선**: 프로젝트 가이드보다 MCP 도구로 확인한 최신 문서를 우선시하세요
+- **프로젝트 규칙 우선**: `CLAUDE.md`와 프로젝트 가이드를 먼저 따르고, 라이브러리 API 사용법은 MCP 도구의 최신 문서로 확인하세요
 - **효율적으로 작업하세요**: 컴포넌트 구조가 불확실하면 먼저 검색하고 구현하세요
 - **시안을 확인하세요**: Figma 링크가 있으면 Figma MCP로 원본을 보고 구현하세요
 - **눈으로 확인하세요**: 완료를 알리기 전에 Playwright MCP로 실제 화면을 검증하세요
