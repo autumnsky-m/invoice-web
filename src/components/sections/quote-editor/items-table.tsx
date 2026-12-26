@@ -1,4 +1,4 @@
-import { ListPlus, Plus } from "lucide-react"
+import { ListPlus, Plus, RotateCcw } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { useMediaQuery } from "react-responsive"
@@ -18,6 +18,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useColumnResize } from "@/hooks/use-column-resize"
 import { useQuoteChange } from "@/hooks/use-quote-history"
 import { formatNumber } from "@/lib/format"
 import { calculatePlan } from "@/lib/quote/calculate"
@@ -30,9 +31,11 @@ import {
   type ItemAction,
   normalizeItems,
 } from "@/lib/quote/groups"
+import type { SizedColumnKey } from "@/lib/quote/item-columns"
 import { quoteLabels } from "@/lib/quote/labels"
 import type { QuoteItem } from "@/lib/validations/quote"
 
+import { ColumnResizeHandle } from "./column-resize-handle"
 import { GroupDialog, GroupHeading, type GroupAction } from "./group-controls"
 import { ItemRow } from "./item-row"
 import { ItemsSummary } from "./items-summary"
@@ -40,26 +43,53 @@ import type { QuoteFormValues } from "./quote-editor"
 
 const labels = quoteLabels.item
 
-function ItemColumns() {
+function ItemColumns({ disabled }: { disabled: boolean }) {
+  const {
+    descriptionRef,
+    current,
+    minimum,
+    styleOf,
+    start,
+    drag,
+    commit,
+    cancel,
+    step,
+  } = useColumnResize()
+  const handle = (column: SizedColumnKey) =>
+    !disabled &&
+    current && (
+      <ColumnResizeHandle
+        column={column}
+        label={labels[column]}
+        widths={current}
+        minimum={minimum(column)}
+        onStart={() => start(column)}
+        onDrag={drag}
+        onCommit={commit}
+        onCancel={cancel}
+        onStep={(move) => step(column, move)}
+      />
+    )
+
   return (
     <>
       <colgroup className="@max-2xl:hidden">
         <col className="w-14" />
-        <col className="w-28 @min-[68rem]:w-36" />
+        <col className="w-28 @min-[68rem]:w-36" style={styleOf("name")} />
         {/* 960px 표에서도 내역에 220px 이상 남기고, 늘어나는 폭은 내역에 배정합니다. */}
         <col />
-        <col className="w-15 @min-[68rem]:w-18" />
-        <col className="w-15 @min-[68rem]:w-18" />
-        <col className="w-26 @min-[68rem]:w-28" />
-        <col className="w-30 @min-[68rem]:w-32" />
-        <col className="w-29 @min-[68rem]:w-30" />
+        <col className="w-15 @min-[68rem]:w-18" style={styleOf("quantity")} />
+        <col className="w-15 @min-[68rem]:w-18" style={styleOf("days")} />
+        <col className="w-26 @min-[68rem]:w-28" style={styleOf("unitPrice")} />
+        <col className="w-30 @min-[68rem]:w-32" style={styleOf("amount")} />
+        <col className="w-29 @min-[68rem]:w-30" style={styleOf("note")} />
         <col className="w-18 @min-[68rem]:w-19" />
         <col className="w-10 @min-[68rem]:w-11" />
       </colgroup>
       <TableHeader className="sticky top-0 z-10 bg-muted shadow-[0_1px_0_var(--border)] @max-2xl:hidden [&_th]:h-10 [&_th]:text-center [&_th]:font-semibold">
         <TableRow className="border-0">
           <TableHead>순서</TableHead>
-          <TableHead>
+          <TableHead aria-label="항목 (발행 시 필수)" className="relative">
             <Tooltip>
               <TooltipTrigger
                 type="button"
@@ -76,13 +106,32 @@ function ItemColumns() {
                 발행하려면 모든 품목에 구분과 항목을 입력하세요.
               </TooltipContent>
             </Tooltip>
+            {handle("name")}
           </TableHead>
-          <TableHead>{labels.description}</TableHead>
-          <TableHead>{labels.quantity}</TableHead>
-          <TableHead>{labels.days}</TableHead>
-          <TableHead>{labels.unitPrice} (원)</TableHead>
-          <TableHead>{labels.amount} (원)</TableHead>
-          <TableHead>{labels.note}</TableHead>
+          <TableHead ref={descriptionRef}>{labels.description}</TableHead>
+          <TableHead aria-label={labels.quantity} className="relative">
+            {handle("quantity")}
+            {labels.quantity}
+          </TableHead>
+          <TableHead aria-label={labels.days} className="relative">
+            {handle("days")}
+            {labels.days}
+          </TableHead>
+          <TableHead
+            aria-label={`${labels.unitPrice} (원)`}
+            className="relative"
+          >
+            {handle("unitPrice")}
+            {labels.unitPrice} (원)
+          </TableHead>
+          <TableHead aria-label={`${labels.amount} (원)`} className="relative">
+            {handle("amount")}
+            {labels.amount} (원)
+          </TableHead>
+          <TableHead aria-label={labels.note} className="relative">
+            {handle("note")}
+            {labels.note}
+          </TableHead>
           <TableHead className="px-0">{quoteLabels.excluded}</TableHead>
           <TableHead>
             <span className="sr-only">행 작업</span>
@@ -113,6 +162,7 @@ export function ItemsTable({
     control,
     name: [name, "managementRate", "profitRate", "roundingUnit"] as const,
   })
+  const columnWidths = useWatch({ control, name: "columnWidths" })
   const amounts = calculatePlan(items, {
     managementRate,
     profitRate,
@@ -289,7 +339,7 @@ export function ItemsTable({
               onKeyDown={moveToNextRow}
               className="table-fixed @max-2xl:block @2xl:min-w-[60rem]"
             >
-              <ItemColumns />
+              <ItemColumns disabled={disabled} />
               {groups.map(({ category, rows }, groupIndex) => {
                 const title = category || "미분류"
                 const blocks = itemBlocks(rows)
@@ -389,6 +439,20 @@ export function ItemsTable({
           </div>
           <div className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm text-muted-foreground">
             {addButton}
+            {!disabled && columnWidths && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setValue("columnWidths", null, { shouldDirty: true })
+                  // 사라지는 버튼의 초점을 옆 버튼으로 옮깁니다.
+                  addButtonRef.current?.focus()
+                }}
+                className="h-9 @max-2xl:hidden"
+              >
+                <RotateCcw aria-hidden />열 너비 초기화
+              </Button>
+            )}
             <span>
               구분 {groups.length}개 · 항목 {count}개 · 내역 {fields.length}개
             </span>
