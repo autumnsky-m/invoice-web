@@ -180,7 +180,6 @@ export function ItemRow({
                   }
                   onBlur={field.onBlur}
                   disabled={disabled}
-                  step={key === "unitPrice" ? 1 : 0.01}
                   aria-label={`${row} ${labels[key]}`}
                   aria-invalid={!!error}
                   aria-describedby={error ? field.name + "-error" : undefined}

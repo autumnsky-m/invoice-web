@@ -18,7 +18,6 @@ type NumberInputProps = Pick<
   value: number | null
   onValueChange: (value: number | null) => void
   format?: Intl.NumberFormatOptions
-  step?: number
   disabled?: boolean
   suffix?: string
 }
@@ -34,12 +33,12 @@ export function NumberInput({
   onValueChange,
   disabled,
   format = decimalFormat,
-  step,
   suffix,
   className,
   ...inputProps
 }: NumberInputProps) {
-  const increment = step ?? (format.style === "percent" ? 0.0001 : 1)
+  // 방향키는 보이는 값 1씩(비율은 1%p) 바꿉니다. Alt는 0.1씩, Shift는 10씩입니다.
+  const unit = format.style === "percent" ? 0.01 : 1
   return (
     <NumberField.Root
       id={id}
@@ -47,20 +46,19 @@ export function NumberInput({
       value={value}
       allowOutOfRange
       onValueChange={(next, details) => {
-        // 방향키로 한 단계씩 바꿀 때만 덧셈 오차를 없애고 직접 입력한 값은 그대로 검사합니다.
-        if (next !== null && details.reason === "keyboard") {
-          const scale = 1 / increment
-          onValueChange(Math.round(next * scale) / scale)
-        } else {
-          onValueChange(next)
-        }
+        // 방향키로 더하고 뺄 때 생기는 오차만 없애고 직접 입력한 값은 그대로 검사합니다.
+        onValueChange(
+          next !== null && details.reason === "keyboard"
+            ? Number(next.toPrecision(15))
+            : next
+        )
       }}
       disabled={disabled}
       format={format}
       locale="ko-KR"
-      step={increment}
-      smallStep={increment}
-      largeStep={increment * 10}
+      step={unit}
+      smallStep={unit / 10}
+      largeStep={unit * 10}
       className="relative min-w-0"
     >
       <NumberField.Input
