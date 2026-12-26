@@ -243,6 +243,7 @@ export type Database = {
           alias: string | null
           author_id: string | null
           client_name: string
+          column_widths: Json | null
           copied_title: string | null
           created_at: string
           document_number: string | null
@@ -271,6 +272,7 @@ export type Database = {
           alias?: string | null
           author_id?: string | null
           client_name?: string
+          column_widths?: Json | null
           copied_title?: string | null
           created_at?: string
           document_number?: string | null
@@ -298,6 +300,7 @@ export type Database = {
           alias?: string | null
           author_id?: string | null
           client_name?: string
+          column_widths?: Json | null
           copied_title?: string | null
           created_at?: string
           document_number?: string | null
