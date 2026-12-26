@@ -84,7 +84,7 @@ QR 코드와 인증번호는 다른 사람에게 공유하지 마세요. 별도 
 4. **이관 수락**을 요청받은 관리자는 내 계정에서 Google OTP를 먼저 등록·인증한 뒤 같은 Google 계정으로 본인 확인을 진행합니다. 수락을 최종 확인하면 새 대표로 바뀝니다. 기존 대표의 권한은 현재 로그인 중인 기기에서도 다시 검사합니다.
 5. **로그인 관리**에서 현재 세션과 최근 로그인 내역을 최대 10건 확인할 수 있습니다. 종료된 세션의 로그인 기록은 최대 30일간 보관합니다. [다른 기기 로그아웃](https://supabase.com/docs/reference/javascript/auth-signout)은 현재 브라우저를 유지합니다.
 6. **탈퇴와 회원 삭제**는 DB에서 개인정보와 접근 권한을 먼저 제거합니다. 비공개 사진과 이 서비스의 로그인 계정은 [Storage와 Auth 관리 API](https://supabase.com/docs/guides/auth/managing-user-data)로 정리합니다. 삭제가 실패하면 대기열에 남겨 [예약 작업](https://supabase.com/docs/guides/functions/schedule-functions)이 5분마다 재시도합니다. Google 계정 자체와 회사 견적·공유 링크는 유지됩니다.
-7. **예약 작업 점검**은 Supabase의 Cron에서 `invoice-member-expiry`와 `invoice-member-cleanup`의 최근 실행 결과를 확인합니다. Edge Function `member-cleanup`은 DB가 발급한 일회용 호출권을 내부에서 확인하며 유효 시간은 2분입니다. 호출권과 사용자 정보를 로그에 남기지 않습니다. 다른 시험 환경에서 마이그레이션을 재현할 경우 `private.dispatch_cleanup`의 호출 주소를 해당 환경으로 맞춰야 합니다.
+7. **예약 작업 점검**은 Supabase의 Cron에서 `invoice-member-expiry`와 `invoice-member-cleanup`의 최근 실행 결과를 확인합니다. Edge Function `member-cleanup`은 DB가 발급한 일회용 호출권을 내부에서 확인하며 유효 시간은 2분입니다. 호출권과 사용자 정보를 로그에 남기지 않습니다. 이 함수는 게이트웨이의 JWT 확인을 끈 상태(`supabase/config.toml`의 `verify_jwt = false`)로 배포합니다. MCP나 화면에서 다시 배포할 때도 꺼 두어야 하며, 켜지면 예약 호출이 401로 실패합니다. 다른 시험 환경에서 마이그레이션을 재현할 경우 `private.dispatch_cleanup`의 호출 주소를 해당 환경으로 맞춰야 합니다.
 
 ## 5. 실제 연동 후 점검 · Task 024
 

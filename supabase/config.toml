@@ -1,0 +1,6 @@
+project_id = "invoice-web"
+
+# member-cleanup은 DB가 발급한 일회용 호출권을 함수 안에서 확인하므로
+# 게이트웨이의 JWT 확인을 끕니다. 켜지면 예약된 정리 작업이 401로 막힙니다.
+[functions.member-cleanup]
+verify_jwt = false
