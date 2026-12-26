@@ -6,13 +6,10 @@ allowed-tools:
     'Bash(git status:*)',
     'Bash(git diff:*)',
     'Bash(git log:*)',
-    'Bash(git branch:*)',
     'Bash(git fetch:*)',
     'Bash(git pull:*)',
-    'Bash(git reset:*)',
-    'Bash(git checkout:*)',
-    'Bash(git stash:*)',
   ]
+disable-model-invocation: true
 ---
 
 # Claude 명령어: Merge

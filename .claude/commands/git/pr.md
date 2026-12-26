@@ -2,16 +2,14 @@
 description: 'GitHub Pull Request를 생성하고 관리합니다'
 allowed-tools:
   [
-    'Bash(gh pr:*)',
-    'Bash(gh api:*)',
-    'Bash(gh repo:*)',
-    'Bash(git push:*)',
+    'Bash(gh pr view:*)',
+    'Bash(gh pr list:*)',
     'Bash(git status:*)',
     'Bash(git log:*)',
     'Bash(git diff:*)',
-    'Bash(git branch:*)',
     'Bash(git fetch:*)',
   ]
+disable-model-invocation: true
 ---
 
 # Claude 명령어: Pull Request
