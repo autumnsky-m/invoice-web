@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner"
 import { useIsClient } from "usehooks-ts"
 
+import { quoteDraftIds } from "@/hooks/use-quote-draft"
 import { confirmLeave } from "@/hooks/use-unsaved-guard"
 import {
   createQuoteAction,
@@ -90,7 +91,7 @@ export function QuotePreviewProvider({ children }: { children: ReactNode }) {
       try {
         const result = source
           ? await duplicateQuoteAction(source.id)
-          : await createQuoteAction()
+          : await createQuoteAction(quoteDraftIds())
         if (!result.ok) {
           toast.error(message)
           return

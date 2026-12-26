@@ -104,6 +104,12 @@ it("서버에 저장된 새 견적과 복제본의 ID만 반환한다", async ()
   expect(await duplicateQuoteAction(id)).toEqual({ ok: true, id })
   expect(await duplicateQuoteAction(id)).toEqual(failed)
 })
+it("빈 견적을 다시 쓸 때 제외할 ID만 걸러 저장소에 넘긴다", async () => {
+  const drafted = randomUUID()
+  vi.mocked(quoteStore.createQuote).mockResolvedValueOnce(quote)
+  await createQuoteAction([drafted, "잘못된 키"])
+  expect(quoteStore.createQuote).toHaveBeenCalledWith([drafted])
+})
 it("별칭이 그 사이에 바뀌었으면 현재 값을 돌려주고 화면을 갱신한다", async () => {
   const conflict = {
     ok: false,

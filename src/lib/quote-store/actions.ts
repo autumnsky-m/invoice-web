@@ -19,9 +19,11 @@ const failed = { ok: false, reason: "failed" } as const
 const quoteId = z.uuid()
 const revision = z.int().positive()
 
-async function openDraft(sourceId?: string) {
+async function openDraft(sourceId?: string, exclude: string[] = []) {
   const quote = await (
-    sourceId ? quoteStore.duplicateQuote(sourceId) : quoteStore.createQuote()
+    sourceId
+      ? quoteStore.duplicateQuote(sourceId)
+      : quoteStore.createQuote(exclude)
   ).catch(() => null)
   if (!quote) return failed
 
@@ -29,9 +31,14 @@ async function openDraft(sourceId?: string) {
   return { ok: true, id: quote.id } as const
 }
 
-export async function createQuoteAction() {
+export async function createQuoteAction(exclude: string[] = []) {
   await requireMember()
-  return openDraft()
+  if (!Array.isArray(exclude)) return failed
+  // 저장소의 알 수 없는 키 하나 때문에 제외 목록 전체를 버리지 않습니다.
+  return openDraft(
+    undefined,
+    exclude.filter((id) => quoteId.safeParse(id).success)
+  )
 }
 
 export async function duplicateQuoteAction(id: string) {

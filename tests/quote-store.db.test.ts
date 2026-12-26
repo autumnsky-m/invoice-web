@@ -109,6 +109,14 @@ afterAll(async () => {
   expect(remaining.manualFolders).toHaveLength(0)
   expect((await store.listTrash()).trash).toHaveLength(0)
 })
+it("손대지 않은 빈 견적은 다시 열고 제외한 견적은 새로 만든다", async () => {
+  const first = await store.createQuote([])
+  ids.add(first.id)
+  expect((await store.createQuote([])).id).toBe(first.id)
+  const second = await store.createQuote([first.id])
+  ids.add(second.id)
+  expect(second.id).not.toBe(first.id)
+})
 it("초안, 안별 품목과 수동 금액, 복제, 별칭, 저장 충돌과 실패 시 원본을 보존한다", async () => {
   const q = await create()
   expect(q.plans).toHaveLength(1)

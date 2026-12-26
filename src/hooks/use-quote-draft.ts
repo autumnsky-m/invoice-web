@@ -58,6 +58,20 @@ export function clearQuoteDrafts(ids?: string[]) {
   }
 }
 
+/** 이 브라우저에 저장하지 않은 입력이 남아 있는 견적 ID입니다. */
+export function quoteDraftIds() {
+  const prefix = quoteDraftKey("")
+  const keys = new Set(fallbackRemovers.keys())
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(prefix)) keys.add(key)
+    }
+  } catch {
+    // 저장소가 차단된 브라우저에는 디스크 복구본도 없습니다.
+  }
+  return Array.from(keys, (key) => key.slice(prefix.length))
+}
+
 const serializer = {
   parse: (raw: string) => quoteDraftSchema.parse(JSON.parse(raw)),
   stringify: JSON.stringify,

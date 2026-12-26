@@ -73,6 +73,16 @@ async function insert(source?: string) {
   return data ? getQuote(data) : null
 }
 
+// 손대지 않은 빈 견적이 있으면 다시 씁니다. 제외 목록은 이 브라우저에 입력이 남은 견적입니다.
+async function openNew(exclude: string[]) {
+  const client = await createSupabaseClient()
+  const { data, error } = await client.rpc("open_new_quote", {
+    p_exclude: exclude,
+  })
+  if (error) throw new Error("견적 생성 실패")
+  return data ? getQuote(data) : null
+}
+
 const conflict = { ok: false, reason: "quote_conflict" } as const
 const rejected = z.object({
   ok: z.literal(false),
@@ -300,8 +310,8 @@ async function changeTrash(
 }
 
 export const quoteStore = {
-  async createQuote() {
-    const quote = await insert()
+  async createQuote(exclude?: string[]) {
+    const quote = exclude ? await openNew(exclude) : await insert()
     if (!quote) throw new Error("견적 생성 실패")
     return quote
   },
