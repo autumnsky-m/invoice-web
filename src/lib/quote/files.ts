@@ -3,9 +3,11 @@ export function safeFileName(value: string) {
   return value.toWellFormed().replace(/[/\\:*?"<>|\p{Cc}\u2028\u2029]/gu, "-")
 }
 
-export function pdfFileName(documentNumber: string, planName?: string) {
+// 발행본은 문서번호, 번호가 없는 작성 중 견적은 행사명을 씁니다.
+export function pdfFileName(name: string, planName?: string) {
+  if (!name) return "견적서.pdf"
   const suffix = planName ? "_" + planName : ""
-  return safeFileName(`견적서_${documentNumber}${suffix}.pdf`)
+  return safeFileName(`견적서_${name}${suffix}.pdf`)
 }
 
 export function excelFileName(title: string) {

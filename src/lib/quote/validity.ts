@@ -4,6 +4,9 @@ import { koreaDate } from "@/lib/format"
 export function quoteValidity(issueDate: string, validDays: number, now: Date) {
   const expiry = new Date(issueDate + "T00:00:00Z")
   expiry.setUTCDate(expiry.getUTCDate() + validDays)
+  // 날짜로 환산할 수 없는 큰 일수는 기간만 표시합니다.
+  if (!Number.isFinite(expiry.getTime()))
+    return { expiresOn: "", isExpired: false }
   const today = Date.parse(koreaDate(now) + "T00:00:00Z")
   return {
     expiresOn: expiry.toISOString().split("T")[0],

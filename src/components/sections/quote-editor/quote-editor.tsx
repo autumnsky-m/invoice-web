@@ -21,6 +21,12 @@ import {
   checkForPublish,
   checkForSave,
 } from "@/lib/quote/check"
+import { toCustomerQuote } from "@/lib/quote/customer"
+import {
+  downloadQuote,
+  type QuoteDownload,
+  type QuoteFormat,
+} from "@/lib/quote/download"
 import {
   remoteChange,
   remoteChangeMessage,
@@ -44,6 +50,7 @@ import { InfoPanel } from "./info-panel"
 import { MissingFieldsDialog } from "./missing-fields-dialog"
 import { overviewNames } from "./overview-card"
 import { PlanTabs } from "./plan-tabs"
+import { QuotePreviewDialog, type Preview } from "./quote-preview-dialog"
 import { UnpublishDialog } from "./unpublish-dialog"
 
 export type { QuoteFormValues } from "@/lib/quote/types"
@@ -126,7 +133,8 @@ export function QuoteEditor({
   const writing = useRef(false)
   const presence = useQuotePresence(id, watch)
 
-  const [exporting, setExporting] = useState(false)
+  const [exporting, setExporting] = useState<QuoteFormat | null>(null)
+  const [preview, setPreview] = useState<Preview | null>(null)
   const readSupplier = useRef<(() => Supplier) | null>(null)
   const actionRef = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
@@ -335,8 +343,14 @@ export function QuoteEditor({
     })
   }
 
-  async function exportExcel() {
+  function exportQuote(format: "preview" | "excel") {
     if (pending || exporting) return
+    if (published && stale) {
+      toast.info(
+        "불러온 내용을 새 견적으로 저장한 뒤 미리보거나 내려받아 주세요."
+      )
+      return
+    }
     const values = form.getValues()
     const check = checkForExport(values)
     if (!check.ok) {
@@ -357,44 +371,57 @@ export function QuoteEditor({
       }
     }
 
-    setExporting(true)
-    try {
-      const response = await fetch(`/quotes/${id}/excel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          published ? { status } : { status, values, supplier: editingSupplier }
+    const input: QuoteDownload = published
+      ? { status }
+      : { status, values, supplier: editingSupplier }
+    if (format === "preview") {
+      // 미리본 공급자 정보 그대로 내려받습니다.
+      const shown = editingSupplier ?? supplier
+      setPreview({
+        open: true,
+        quote: toCustomerQuote(
+          values,
+          shown,
+          images,
+          new Date(),
+          documentNumber
+        ),
+        index: tabs.index,
+        input: structuredClone(
+          published
+            ? { status, revision: base.revision }
+            : {
+                status,
+                values,
+                supplier: shown,
+                supplierRevision: supplierRevision ?? undefined,
+              }
         ),
       })
-      if (response.status === 429) {
-        const seconds = Number(response.headers.get("Retry-After")) || 60
-        toast.error(
-          `Excel은 계정당 1분에 10회까지 내려받을 수 있습니다. ${seconds}초 후 다시 시도해 주세요.`
-        )
-        return
-      }
-      if (response.status === 409) {
-        toast.error("견적의 발행 상태가 바뀌었습니다. 다시 열어 확인해 주세요.")
-        return
-      }
-      if (!response.ok) throw new Error()
-      const name = response.headers
-        .get("Content-Disposition")
-        ?.split("filename*=UTF-8''")[1]
-      const link = document.createElement("a")
-      link.download = name ? decodeURIComponent(name) : "견적서.xlsx"
-      const url = URL.createObjectURL(await response.blob())
-      link.href = url
-      document.body.append(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      return
+    }
+
+    void download(format, tabs.index, input)
+  }
+
+  async function download(
+    format: QuoteFormat,
+    index: number,
+    input: QuoteDownload
+  ) {
+    if (exporting) return
+    setExporting(format)
+    try {
+      const message = await downloadQuote(id, format, index, input)
+      if (message) toast.error(message)
     } catch {
+      const name = format === "pdf" ? "PDF" : "Excel"
       toast.error(
-        "Excel 파일을 내려받지 못했습니다. 입력한 내용은 그대로 남아 있습니다."
+        name +
+          " 파일을 내려받지 못했습니다. 입력한 내용은 그대로 남아 있습니다."
       )
     } finally {
-      setExporting(false)
+      setExporting(null)
     }
   }
 
@@ -440,7 +467,7 @@ export function QuoteEditor({
         sharePath={sharePath}
         pending={pending}
         exporting={exporting}
-        onExport={exportExcel}
+        onExport={exportQuote}
         onSave={() => submit("save")}
         onPublish={() => submit("publish")}
         onUnpublish={unpublishDialog.setTrue}
@@ -536,6 +563,14 @@ export function QuoteEditor({
           disabled={locked}
         />
       </form>
+      <QuotePreviewDialog
+        preview={preview}
+        making={exporting}
+        onChange={setPreview}
+        onDownload={(format, { index, input }) =>
+          download(format, index, input)
+        }
+      />
       <MissingFieldsDialog
         open={issues.length > 0}
         fields={issues}

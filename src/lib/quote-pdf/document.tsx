@@ -152,7 +152,7 @@ function Overview({ quote, plan }: Props) {
             </Text>
           )}
           <Text style={[styles.label, { paddingTop: 3 }]}>
-            {labels.issueDate} {formatDate(quote.issueDate)}
+            {labels.issueDate} {quote.issueDate && formatDate(quote.issueDate)}
           </Text>
         </View>
       </View>
@@ -184,7 +184,7 @@ function Overview({ quote, plan }: Props) {
                 labels.validity,
                 labels.validityText(
                   quote.validDays,
-                  formatDate(quote.expiresOn)
+                  quote.expiresOn && formatDate(quote.expiresOn)
                 ),
               ],
             ]}
@@ -348,7 +348,8 @@ export async function renderQuotePdf(source: CustomerQuote, selected: Plan) {
         {longNotice && totals}
         <View fixed style={[styles.row, styles.footer]}>
           <Text style={{ lineHeight: "11pt" }}>
-            {labels.heading} / {quote.documentNumber}
+            {labels.heading}
+            {quote.documentNumber && " / " + quote.documentNumber}
           </Text>
           <View render={pageCounter} />
         </View>

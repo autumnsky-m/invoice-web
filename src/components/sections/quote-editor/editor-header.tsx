@@ -1,5 +1,6 @@
 import {
   ExternalLink,
+  Eye,
   FileSpreadsheet,
   Link2,
   Save,
@@ -16,6 +17,7 @@ import { QuoteLogo } from "@/components/common/quote-logo"
 import { StatusBadge } from "@/components/common/status-badge"
 import { MobileMenuButton } from "@/components/layout/operator-page-header"
 import { Button, buttonVariants } from "@/components/ui/button"
+import type { QuoteFormat } from "@/lib/quote/download"
 import type { QuoteViewer } from "@/lib/quote/presence"
 import type { QuoteStatus } from "@/lib/validations/quote"
 import { cn } from "@/lib/utils"
@@ -32,8 +34,8 @@ type EditorHeaderProps = EditorStatus & {
   actionRef: React.Ref<HTMLButtonElement>
   conflict: "quote" | "supplier" | null
   pending: boolean
-  exporting: boolean
-  onExport: () => void
+  exporting: QuoteFormat | null
+  onExport: (format: "preview" | "excel") => void
   onSave: () => void
   onPublish: () => void
   onUnpublish: () => void
@@ -73,18 +75,34 @@ export function EditorHeader({
       toast.error("링크를 복사하지 못했습니다. 클립보드 권한을 확인해 주세요.")
   }
 
-  const exportButton = (
-    <Button
-      type="button"
-      variant="outline"
-      size="lg"
-      disabled={pending || exporting}
-      aria-busy={exporting}
-      onClick={onExport}
-    >
-      <FileSpreadsheet aria-hidden />
-      {exporting ? "Excel 생성 중…" : "Excel 내보내기"}
-    </Button>
+  const busy = pending || exporting !== null
+  const exportButtons = (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        disabled={busy}
+        // 파일을 만드는 중에 미리보기를 닫아도 키보드 위치가 돌아옵니다.
+        focusableWhenDisabled
+        className="data-disabled:pointer-events-none data-disabled:opacity-50"
+        onClick={() => onExport("preview")}
+      >
+        <Eye aria-hidden />
+        미리보기
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        disabled={busy}
+        aria-busy={exporting === "excel"}
+        onClick={() => onExport("excel")}
+      >
+        <FileSpreadsheet aria-hidden />
+        {exporting === "excel" ? "Excel 생성 중…" : "Excel 내보내기"}
+      </Button>
+    </>
   )
 
   return (
@@ -154,7 +172,7 @@ export function EditorHeader({
                 고객 화면 보기
               </Link>
             )}
-            {exportButton}
+            {exportButtons}
           </>
         ) : (
           <>
@@ -169,7 +187,7 @@ export function EditorHeader({
               <Save aria-hidden />
               임시저장
             </Button>
-            {exportButton}
+            {exportButtons}
             <Button
               type="button"
               size="lg"

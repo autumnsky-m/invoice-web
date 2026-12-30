@@ -51,13 +51,14 @@ export type CustomerQuote = Pick<
   | "venue"
   | "paymentTerms"
   | "issueDate"
-  | "validDays"
   | "managementRate"
   | "profitRate"
   | "notice"
   | "columnWidths"
 > & {
   documentNumber: string
+  // 작성 중 미리보기와 PDF에서는 비어 있을 수 있습니다.
+  validDays: number | null
   expiresOn: string
   isExpired: boolean
   supplier: Supplier

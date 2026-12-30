@@ -17,7 +17,14 @@ import { QuoteItems } from "./quote-items"
 import { QuoteSummary } from "./quote-summary"
 import { QuoteTotals } from "./quote-totals"
 
-function DocumentHeader({ quote, index }: { quote: Quote; index: number }) {
+function DocumentHeader({
+  quote,
+  pdfPlan,
+}: {
+  quote: Quote
+  // PDF 링크가 받을 안. 링크가 없는 곳에서는 null입니다.
+  pdfPlan: number | null
+}) {
   const path = usePathname()
   return (
     <header className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-3 sm:gap-x-4 md:mb-6">
@@ -41,7 +48,11 @@ function DocumentHeader({ quote, index }: { quote: Quote; index: number }) {
         </span>
         <span className="flex gap-2">
           {labels.issueDate}
-          <time dateTime={quote.issueDate}>{formatDate(quote.issueDate)}</time>
+          {quote.issueDate && (
+            <time dateTime={quote.issueDate}>
+              {formatDate(quote.issueDate)}
+            </time>
+          )}
         </span>
       </div>
       {quote.isExpired && (
@@ -52,16 +63,18 @@ function DocumentHeader({ quote, index }: { quote: Quote; index: number }) {
           </span>
         </div>
       )}
-      <a
-        href={`${path}/pdf?plan=${index + 1}`}
-        className={cn(
-          buttonVariants({ size: "lg" }),
-          "ml-auto h-11 gap-2 rounded-[10px] px-4 text-sm font-semibold max-[400px]:gap-1.5 max-[400px]:px-2.5 sm:px-5 sm:text-[15px]"
-        )}
-      >
-        <Download aria-hidden />
-        {labels.downloadPdf}
-      </a>
+      {pdfPlan !== null && (
+        <a
+          href={`${path}/pdf?plan=${pdfPlan + 1}`}
+          className={cn(
+            buttonVariants({ size: "lg" }),
+            "ml-auto h-11 gap-2 rounded-[10px] px-4 text-sm font-semibold max-[400px]:gap-1.5 max-[400px]:px-2.5 sm:px-5 sm:text-[15px]"
+          )}
+        >
+          <Download aria-hidden />
+          {labels.downloadPdf}
+        </a>
+      )}
     </header>
   )
 }
@@ -89,8 +102,17 @@ function PlanBody({
   )
 }
 
-export function CustomerQuote({ quote }: { quote: Quote }) {
-  const [index, setIndex] = useState(0)
+export function CustomerQuote({
+  quote,
+  preview,
+}: {
+  quote: Quote
+  // 작성 화면의 미리보기 창은 보는 안을 직접 관리하고 PDF 링크를 두지 않습니다.
+  preview?: { index: number; onIndexChange: (index: number) => void }
+}) {
+  const [ownIndex, setOwnIndex] = useState(0)
+  const index = preview?.index ?? ownIndex
+  const setIndex = preview?.onIndexChange ?? setOwnIndex
   const multiple = quote.plans.length > 1
   const active = quote.plans[index]
   const overview = (
@@ -136,7 +158,7 @@ export function CustomerQuote({ quote }: { quote: Quote }) {
   return (
     <Container className="my-3 min-w-0 px-2.5 sm:my-6 md:px-5 lg:my-8 lg:px-8">
       <article className="min-w-0 rounded-2xl border bg-card px-4 py-5 wrap-anywhere shadow-xs sm:px-6 sm:py-7 lg:px-10 lg:py-9">
-        <DocumentHeader quote={quote} index={index} />
+        <DocumentHeader quote={quote} pdfPlan={preview ? null : index} />
         {multiple ? (
           <Tabs
             value={index}

@@ -15,7 +15,7 @@ function Detail({
   value: string
   className?: string
 }) {
-  if (!value.trim()) return null
+  if (!value.trim() && label !== labels.documentNumber) return null
   return (
     <div className={cn("flex items-baseline gap-x-3", className)}>
       <dt className="shrink-0 text-[13px] text-muted-foreground sm:text-sm">
@@ -102,7 +102,7 @@ export function QuoteSummary({ quote }: { quote: CustomerQuote }) {
             className="[&_dd]:text-balance"
             value={labels.validityText(
               quote.validDays,
-              formatDate(quote.expiresOn)
+              quote.expiresOn && formatDate(quote.expiresOn)
             )}
           />
         </dl>

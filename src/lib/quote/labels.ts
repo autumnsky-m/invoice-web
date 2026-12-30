@@ -35,8 +35,13 @@ export const quoteLabels = {
     restoreAmount: "자동 계산으로 복원",
   },
   validity: "유효기간",
-  validityText: (days: number, formattedDate: string) =>
-    `작성일로부터 ${days}일 (${formattedDate}까지)`,
+  validityText: (days: number | null, formattedDate: string) =>
+    days === null
+      ? ""
+      : "작성일로부터 " +
+        days +
+        "일" +
+        (formattedDate ? " (" + formattedDate + "까지)" : ""),
   supplierHeading: "공급자",
   supplier: {
     businessNumber: "사업자 등록번호",

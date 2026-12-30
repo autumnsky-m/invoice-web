@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@react-pdf/renderer"],
   outputFileTracingIncludes: {
     "/q/*/pdf": pdfFonts,
+    "/quotes/*/pdf": pdfFonts,
     "/minutes/*/pdf": pdfFonts,
     "/m/*/pdf": pdfFonts,
   },
