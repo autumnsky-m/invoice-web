@@ -7,7 +7,7 @@ import {
   type Kind,
   type LineAttrs,
 } from "./outline"
-import type { PublicMinutes } from "./public"
+import { listItems, type PublicMinutes } from "./public"
 
 export type ExportRun = {
   text: string
@@ -203,12 +203,11 @@ function results(data: PublicMinutes): ExportTable {
         runs: [{ text: name, bold: true, resultHeading: true }],
       },
     ]
-    for (const item of items) {
-      if (!item.trim()) continue
+    for (const item of listItems(items)) {
       lines.push({
         kind: "bullet",
         indent: 1,
-        runs: [{ text: "•  " + item.trim().replace(/^•\s*/, "") }],
+        runs: [{ text: "•  " + item }],
       })
     }
     if (lines.length === 1) lines.push(plain("없음"))

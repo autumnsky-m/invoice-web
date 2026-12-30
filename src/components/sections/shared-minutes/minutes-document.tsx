@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { formatDate } from "@/lib/format"
 import { meetingTime } from "@/lib/minutes/list"
-import type { PublicMinutes } from "@/lib/minutes/public"
+import { listItems, type PublicMinutes } from "@/lib/minutes/public"
 import { MeetingBody } from "./meeting-body"
 
 function Section({ label, children }: { label: string; children: ReactNode }) {
@@ -37,16 +37,20 @@ function date(value: string) {
   return value ? formatDate(value, "yyyy. MM. dd.") : "[미기재]"
 }
 
-function Items({ items }: { items: ReactNode[] }) {
+function Items({
+  items,
+  bullets = items.length > 1,
+}: {
+  items: ReactNode[]
+  bullets?: boolean
+}) {
   if (!items.length) return "없음"
   return (
     <ul className="space-y-1.5">
       {items.map((item, i) => (
         <li
           key={i}
-          className={
-            items.length > 1 ? "ml-4 list-disc marker:text-primary" : undefined
-          }
+          className={bullets ? "ml-4 list-disc marker:text-primary" : undefined}
         >
           {item}
         </li>
@@ -55,14 +59,24 @@ function Items({ items }: { items: ReactNode[] }) {
   )
 }
 
-export function MinutesDocument({ data }: { data: PublicMinutes }) {
+export function MinutesDocument({
+  data,
+  asFile = false,
+}: {
+  data: PublicMinutes
+  // 작성 화면의 미리보기는 글머리표와 항목 이름을 Word·PDF에 맞춥니다.
+  asFile?: boolean
+}) {
   const time = meetingTime(data)
+  const bullets = asFile || undefined
   return (
     <div className="@container grid min-w-0 gap-6">
       <Section label="기본 정보">
         <Row label="회의 일시">
           <span className="flex flex-wrap gap-x-2 tabular-nums">
-            <span>{date(data.meetingDate)}</span>
+            {(!asFile || data.meetingDate || !time) && (
+              <span>{date(data.meetingDate)}</span>
+            )}
             {time && <span>{time}</span>}
           </span>
         </Row>
@@ -87,6 +101,8 @@ export function MinutesDocument({ data }: { data: PublicMinutes }) {
       <Section label="회의 결과">
         <Row label="후속 업무">
           <Items
+            // 업무는 문서에서 줄마다 칸이 나뉘어 글머리표를 붙이지 않습니다.
+            bullets={asFile ? false : undefined}
             items={data.tasks.map((task) => (
               <span
                 key={task.content}
@@ -100,7 +116,9 @@ export function MinutesDocument({ data }: { data: PublicMinutes }) {
                   {task.assignee.trim() || "[미정]"}
                 </span>
                 <span className="text-sm">
-                  <span className="mr-1.5 text-muted-foreground">기한</span>
+                  <span className="mr-1.5 text-muted-foreground">
+                    {asFile ? "일정" : "기한"}
+                  </span>
                   {task.due.trim() || "[미정]"}
                 </span>
               </span>
@@ -108,23 +126,42 @@ export function MinutesDocument({ data }: { data: PublicMinutes }) {
           />
         </Row>
         <Row label="주요 결정사항">
-          <Items items={data.decisions.filter((value) => value.trim())} />
+          <Items
+            bullets={bullets}
+            items={
+              asFile
+                ? listItems(data.decisions)
+                : data.decisions.filter((value) => value.trim())
+            }
+          />
         </Row>
         <Row label="미결정 사안">
           <Items
+            bullets={bullets}
             items={data.unresolved
               .filter(({ issue, reason }) => issue.trim() || reason.trim())
               .map(({ issue, reason }) => (
                 <span key={issue}>
-                  {issue.trim() || "[미기재]"}
+                  {(asFile ? listItems([issue])[0] : issue.trim()) ||
+                    "[미기재]"}
                   <span className="block text-sm text-muted-foreground">
-                    보류 사유 · {reason.trim() || "[미기재]"}
+                    {asFile ? "보류 사유  " : "보류 사유 · "}
+                    {reason.trim() || "[미기재]"}
                   </span>
                 </span>
               ))}
           />
         </Row>
-        <Row label="다음 회의 안건">{data.nextAgenda.trim() || "없음"}</Row>
+        <Row label="다음 회의 안건">
+          {asFile ? (
+            <Items
+              bullets
+              items={listItems(data.nextAgenda.split(/\r\n?|\n/))}
+            />
+          ) : (
+            data.nextAgenda.trim() || "없음"
+          )}
+        </Row>
       </Section>
       <Section label="특이사항">
         <tr>

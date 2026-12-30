@@ -1,6 +1,13 @@
 import type { MinutesFormValues } from "@/lib/validations/minutes"
 
 // 공개용 데이터는 허용한 필드만 새로 구성합니다. 업무 식별자와 진행 상태도 제외합니다.
+// 미리보기와 Word·PDF의 목록을 같게 다듬습니다. 빈 항목은 빼고 직접 적은 글머리표는 지웁니다.
+export function listItems(values: string[]) {
+  return values
+    .filter((value) => value.trim())
+    .map((value) => value.trim().replace(/^•\s*/, ""))
+}
+
 export function publicMinutes(form: MinutesFormValues) {
   return {
     meetingDate: form.meetingDate,
