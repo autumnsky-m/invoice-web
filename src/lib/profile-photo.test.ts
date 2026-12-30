@@ -43,31 +43,51 @@ describe("프로필 사진 자르기", () => {
     expect(zoomPhoto(portrait)).toEqual({ x: 0, y: 300, size: 600, zoom: 100 })
   })
 
+  it("25%까지 줄이고 300%까지 키운다", () => {
+    expect(zoomPhoto(landscape, 50)).toEqual({
+      x: 0,
+      y: -300,
+      size: 1200,
+      zoom: 50,
+    })
+    expect(zoomPhoto(landscape, 1).zoom).toBe(25)
+    expect(zoomPhoto(landscape, 999).zoom).toBe(300)
+  })
+
   it("사진을 이동한 뒤 확대해도 기준점과 이전 상태를 보존한다", () => {
     const crop = zoomPhoto(landscape)
     const moved = movePhoto(landscape, crop, 0.25, -0.5)
-    expect(moved).toEqual({ x: 150, y: 0, size: 600, zoom: 100 })
+    expect(moved).toEqual({ x: 150, y: 300, size: 600, zoom: 100 })
     expect(zoomPhoto(landscape, 200, moved)).toEqual({
       x: 300,
-      y: 150,
+      y: 450,
       size: 300,
       zoom: 200,
     })
     expect(crop.x).toBe(300)
   })
 
-  it("크게 드래그해도 가장자리에서 멈추며 축소 시 빈 영역이 생기지 않는다", () => {
-    const enlarged = zoomPhoto(portrait, 400)
-    expect(enlarged.zoom).toBe(300)
-    expect(movePhoto(portrait, enlarged, 10, 10)).toMatchObject({ x: 0, y: 0 })
-    const corner = movePhoto(portrait, enlarged, -10, -10)
-    expect(corner).toMatchObject({ x: 400, y: 1000 })
-    expect(zoomPhoto(portrait, 50, corner)).toEqual({
-      x: 0,
-      y: 600,
-      size: 600,
-      zoom: 100,
+  it("정사각형 원본도 100%에서 상하좌우로 옮길 수 있다", () => {
+    const square = { width: 320, height: 320 }
+    expect(movePhoto(square, zoomPhoto(square), 0.25, -0.25)).toMatchObject({
+      x: -80,
+      y: 80,
     })
+  })
+
+  it("크게 드래그해도 틀의 가운데가 사진을 벗어나지 않는다", () => {
+    for (const zoom of [25, 100, 300]) {
+      const crop = zoomPhoto(portrait, zoom)
+      const half = crop.size / 2
+      expect(movePhoto(portrait, crop, 100, 100)).toMatchObject({
+        x: -half,
+        y: -half,
+      })
+      expect(movePhoto(portrait, crop, -100, -100)).toMatchObject({
+        x: portrait.width - half,
+        y: portrait.height - half,
+      })
+    }
   })
 
   it("정사각형 원본도 확대하면 화면 이동 비율에 맞춰 움직인다", () => {

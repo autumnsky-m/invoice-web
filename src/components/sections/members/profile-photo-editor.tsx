@@ -1,4 +1,4 @@
-import { Camera, Check, Trash2 } from "lucide-react"
+import { Camera, Check, Trash2, ZoomIn, ZoomOut } from "lucide-react"
 import {
   useId,
   useLayoutEffect,
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import {
   maxPhotoZoom,
+  minPhotoZoom,
   movePhoto,
   photoFileError,
   profilePhotoSize,
@@ -29,6 +30,7 @@ const directions: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 }
+const zoomStep = 10
 
 type ProfilePhotoEditorProps = {
   photo: string | null
@@ -116,19 +118,20 @@ export function ProfilePhotoEditor({
 
   useLayoutEffect(() => {
     const context = canvas.current?.getContext("2d")
-    if (!context || !image.current || typeof state === "string") return
-    const { x, y, size } = state
-    context.clearRect(0, 0, profilePhotoSize, profilePhotoSize)
+    const bitmap = image.current
+    if (!context || !bitmap || typeof state === "string") return
+    const scale = profilePhotoSize / state.size
+    // 사진을 줄였거나 옮겨서 생긴 빈 곳은 흰색으로 저장합니다.
+    context.fillStyle = "#fff"
+    context.fillRect(0, 0, profilePhotoSize, profilePhotoSize)
+    // 큰 사진을 한 번에 줄여도 계단 현상이 덜 생기게 합니다.
+    context.imageSmoothingQuality = "high"
     context.drawImage(
-      image.current,
-      x,
-      y,
-      size,
-      size,
-      0,
-      0,
-      profilePhotoSize,
-      profilePhotoSize
+      bitmap,
+      -state.x * scale,
+      -state.y * scale,
+      bitmap.width * scale,
+      bitmap.height * scale
     )
   }, [state])
 
@@ -137,6 +140,16 @@ export function ProfilePhotoEditor({
     if (!bitmap) return
     setState((current) =>
       typeof current === "string" ? current : movePhoto(bitmap, current, dx, dy)
+    )
+  }
+
+  function zoom(percent: (current: number) => number) {
+    const bitmap = image.current
+    if (!bitmap) return
+    setState((current) =>
+      typeof current === "string"
+        ? current
+        : zoomPhoto(bitmap, percent(current.zoom), current)
     )
   }
 
@@ -264,7 +277,7 @@ export function ProfilePhotoEditor({
                   drag.current = null
                 }}
                 onKeyDown={moveByKey}
-                className="mx-auto aspect-square h-auto w-full max-w-48 cursor-grab touch-none rounded-full bg-card shadow-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing"
+                className="mx-auto aspect-square h-auto w-full max-w-64 cursor-grab touch-none rounded-full border bg-card shadow-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing"
               />
               <p
                 id={`${id}-help`}
@@ -274,30 +287,53 @@ export function ProfilePhotoEditor({
               </p>
               <div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor={id}>사진 확대</Label>
+                  <Label htmlFor={id}>사진 크기</Label>
                   <span className="text-sm font-medium text-primary tabular-nums">
                     {state.zoom}%
                   </span>
                 </div>
-                <input
-                  id={id}
-                  type="range"
-                  min={100}
-                  max={maxPhotoZoom}
-                  value={state.zoom}
-                  aria-valuetext={`${state.zoom}%`}
-                  className="block h-7 w-full cursor-pointer accent-primary"
-                  onChange={(event) => {
-                    if (image.current)
-                      setState(
-                        zoomPhoto(
-                          image.current,
-                          event.currentTarget.valueAsNumber,
-                          state
-                        )
-                      )
-                  }}
-                />
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="사진 축소"
+                    title="축소"
+                    // 끝에 닿아 눌리지 않아도 키보드 위치는 남깁니다.
+                    disabled={state.zoom <= minPhotoZoom}
+                    focusableWhenDisabled
+                    className="data-disabled:pointer-events-none data-disabled:opacity-50"
+                    onClick={() => zoom((current) => current - zoomStep)}
+                  >
+                    <ZoomOut aria-hidden />
+                  </Button>
+                  <input
+                    id={id}
+                    type="range"
+                    min={minPhotoZoom}
+                    max={maxPhotoZoom}
+                    value={state.zoom}
+                    aria-valuetext={`${state.zoom}%`}
+                    className="block h-7 min-w-0 flex-1 cursor-pointer accent-primary"
+                    onChange={(event) => {
+                      const next = event.currentTarget.valueAsNumber
+                      zoom(() => next)
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="사진 확대"
+                    title="확대"
+                    disabled={state.zoom >= maxPhotoZoom}
+                    focusableWhenDisabled
+                    className="data-disabled:pointer-events-none data-disabled:opacity-50"
+                    onClick={() => zoom((current) => current + zoomStep)}
+                  >
+                    <ZoomIn aria-hidden />
+                  </Button>
+                </div>
               </div>
             </>
           )}

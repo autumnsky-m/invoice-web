@@ -1,4 +1,5 @@
 export const profilePhotoSize = 320
+export const minPhotoZoom = 25
 export const maxPhotoZoom = 300
 
 // 확장자만 바꾼 파일을 거르기 위해 파일 앞부분도 확인합니다.
@@ -32,11 +33,13 @@ export function photoFileError(
 type Dimensions = { width: number; height: number }
 export type PhotoCrop = { x: number; y: number; size: number; zoom: number }
 
+// 줄이거나 원하는 곳에 둘 수 있게 빈 곳을 허용하되, 틀의 가운데는 사진 위에 둔다.
 function fitCrop(image: Dimensions, crop: PhotoCrop): PhotoCrop {
+  const half = crop.size / 2
   return {
     ...crop,
-    x: Math.max(0, Math.min(crop.x, image.width - crop.size)),
-    y: Math.max(0, Math.min(crop.y, image.height - crop.size)),
+    x: Math.max(-half, Math.min(crop.x, image.width - half)),
+    y: Math.max(-half, Math.min(crop.y, image.height - half)),
   }
 }
 
@@ -46,7 +49,7 @@ export function zoomPhoto(
   percent = 100,
   previous?: PhotoCrop
 ): PhotoCrop {
-  const zoom = Math.max(100, Math.min(percent, maxPhotoZoom))
+  const zoom = Math.max(minPhotoZoom, Math.min(percent, maxPhotoZoom))
   const size = Math.min(image.width, image.height) / (zoom / 100)
   const centerX = previous ? previous.x + previous.size / 2 : image.width / 2
   const centerY = previous ? previous.y + previous.size / 2 : image.height / 2
