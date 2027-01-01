@@ -2,6 +2,7 @@ import { FolderPlus } from "lucide-react"
 import { useId, useRef, useState, type RefObject } from "react"
 import { toast } from "sonner"
 
+import { Selectable } from "@/components/common/selection-bar"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import { moveProjectItem } from "@/components/sections/trash/trash-operations"
 import { Button } from "@/components/ui/button"
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import type { SelectionControl } from "@/hooks/use-selection"
 import { formatDate, formatNumber } from "@/lib/format"
 import { createFolderAction } from "@/lib/quote-store/actions"
 import { normalizeProjectName } from "@/lib/quote/projects"
@@ -75,9 +77,11 @@ function FolderIcon({ empty }: { empty: boolean }) {
 export function ProjectFolders({
   folders,
   searchRef,
+  selection,
 }: {
   folders: ProjectFolder[]
   searchRef: RefObject<HTMLInputElement | null>
+  selection: SelectionControl<ProjectFolder>
 }) {
   return (
     <ul
@@ -89,6 +93,7 @@ export function ProjectFolders({
           key={folder.version ?? folder.name}
           folder={folder}
           searchRef={searchRef}
+          selection={selection}
         />
       ))}
     </ul>
@@ -98,9 +103,11 @@ export function ProjectFolders({
 function FolderCard({
   folder,
   searchRef,
+  selection,
 }: {
   folder: ProjectFolder
   searchRef: RefObject<HTMLInputElement | null>
+  selection: SelectionControl<ProjectFolder>
 }) {
   const { openProject } = useQuotePreviews()
   const descriptionId = useId()
@@ -108,35 +115,51 @@ function FolderCard({
   const { name, quotes, minutes, latestIssueDate } = folder
   return (
     <li className="relative min-w-0">
-      <button
-        type="button"
-        title={name}
-        aria-label={name + " 폴더 열기"}
-        aria-describedby={descriptionId}
-        onClick={() => openProject(name)}
-        className="group relative flex h-full w-full cursor-pointer items-center gap-3.5 rounded-2xl border bg-card p-4 pr-14 text-left shadow-xs transition outline-none hover:border-primary/50 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring @min-[28rem]:flex-col @min-[28rem]:items-start @min-[28rem]:gap-4 @min-[28rem]:p-5"
+      <Selectable
+        stretch
+        selection={selection}
+        item={folder}
+        name={name + " 폴더"}
       >
-        <FolderIcon empty={!quotes.length && !minutes.length} />
-        <div className="grid min-w-0 flex-1 gap-1.5 @min-[28rem]:w-full @min-[28rem]:content-between">
-          <span className="line-clamp-2 text-base leading-6 font-semibold tracking-tight wrap-anywhere break-keep group-hover:text-accent-foreground">
-            {name}
-          </span>
-          <span
-            id={descriptionId}
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground tabular-nums"
-          >
-            <span>견적 {formatNumber(quotes.length)}건</span>
-            <span>회의록 {formatNumber(minutes.length)}건</span>
-            {latestIssueDate && (
-              <>
-                <time className="basis-full text-xs" dateTime={latestIssueDate}>
-                  최근 작성일 {formatDate(latestIssueDate, "yyyy. MM. dd.")}
-                </time>
-              </>
-            )}
-          </span>
-        </div>
-      </button>
+        <button
+          type="button"
+          title={name}
+          aria-label={name + (selection.active ? " 폴더" : " 폴더 열기")}
+          aria-describedby={descriptionId}
+          aria-pressed={
+            selection.active ? selection.isSelected(folder) : undefined
+          }
+          disabled={selection.active && !selection.canSelect(folder)}
+          onClick={() =>
+            selection.active ? selection.toggle(folder) : openProject(name)
+          }
+          className="group relative flex h-full w-full cursor-pointer items-center gap-3.5 rounded-2xl border bg-card p-4 pr-14 text-left shadow-xs transition outline-none hover:border-primary/50 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed aria-pressed:border-primary aria-pressed:bg-accent/40 @min-[28rem]:flex-col @min-[28rem]:items-start @min-[28rem]:gap-4 @min-[28rem]:p-5"
+        >
+          <FolderIcon empty={!quotes.length && !minutes.length} />
+          <div className="grid min-w-0 flex-1 gap-1.5 @min-[28rem]:w-full @min-[28rem]:content-between">
+            <span className="line-clamp-2 text-base leading-6 font-semibold tracking-tight wrap-anywhere break-keep group-hover:text-accent-foreground">
+              {name}
+            </span>
+            <span
+              id={descriptionId}
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground tabular-nums"
+            >
+              <span>견적 {formatNumber(quotes.length)}건</span>
+              <span>회의록 {formatNumber(minutes.length)}건</span>
+              {latestIssueDate && (
+                <>
+                  <time
+                    className="basis-full text-xs"
+                    dateTime={latestIssueDate}
+                  >
+                    최근 작성일 {formatDate(latestIssueDate, "yyyy. MM. dd.")}
+                  </time>
+                </>
+              )}
+            </span>
+          </div>
+        </button>
+      </Selectable>
       {/* 확인 중 문서 구성이 바뀐 폴더는 같은 건수여도 이동 대상을 다시 확인한다. */}
       <ProjectItemMenu
         key={JSON.stringify([

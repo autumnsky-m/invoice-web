@@ -6,11 +6,12 @@ import {
   SearchX,
 } from "lucide-react"
 import Link from "next/link"
-import type { RefObject } from "react"
+import { useState, type RefObject } from "react"
 
 import { EmptyState } from "@/components/common/empty-state"
 import { LinkPending } from "@/components/common/link-pending"
 import { ListSearch } from "@/components/common/list-search"
+import { Selectable } from "@/components/common/selection-bar"
 import { StatusBadge } from "@/components/common/status-badge"
 import { NewProjectMenu } from "@/components/layout/new-project-menu"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
@@ -24,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { useSelection, type SelectionControl } from "@/hooks/use-selection"
 import { guardNavigation } from "@/hooks/use-unsaved-guard"
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format"
 import { minutesLabels } from "@/lib/minutes/labels"
@@ -33,10 +35,12 @@ import {
   type ProjectDocument,
 } from "@/lib/quote/project-documents"
 import { quoteDisplayName } from "@/lib/quote/projects"
+import { canMove, selectionKey } from "@/lib/quote/selection"
 import type { ProjectFolder } from "@/lib/quote/types"
 import { cn } from "@/lib/utils"
 import { MinutesRowMenu } from "../minutes-list/minutes-row-menu"
 import { MinutesStatus } from "../minutes-list/minutes-table"
+import { BulkMoveBar } from "../trash/bulk-move"
 import { moveProjectItem } from "../trash/trash-operations"
 import { QuoteRowMenu } from "./quote-row-menu"
 
@@ -61,8 +65,15 @@ export function ProjectDocuments({
 }) {
   const query = search.trim()
   const groups = projectDocuments(folder, query)
+  const [tab, setTab] = useState<(typeof tabs)[number][0]>("all")
+  const shown: ProjectDocument[] = groups[tab]
+  const selection = useSelection<ProjectDocument["row"]>(
+    shown.map((doc) => doc.row),
+    selectionKey,
+    canMove
+  )
   return (
-    <Tabs defaultValue="all" className="min-w-0 gap-4 lg:gap-5">
+    <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-4 lg:gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList
           aria-label="문서 종류"
@@ -94,10 +105,11 @@ export function ProjectDocuments({
           {groups.minutes.length}건
         </span>
       </div>
+      <BulkMoveBar selection={selection} focusRef={searchRef} />
       {tabs.map(([key]) => (
         <TabsContent key={key} value={key} className="min-w-0">
           {groups[key].length ? (
-            <DocumentTable rows={groups[key]} />
+            <DocumentTable rows={groups[key]} selection={selection} />
           ) : (
             <EmptyState
               icon={query ? SearchX : FolderOpen}
@@ -133,7 +145,13 @@ export function ProjectDocuments({
   )
 }
 
-function DocumentTable({ rows }: { rows: ProjectDocument[] }) {
+function DocumentTable({
+  rows,
+  selection,
+}: {
+  rows: ProjectDocument[]
+  selection: SelectionControl<ProjectDocument["row"]>
+}) {
   return (
     <div className="overflow-clip rounded-2xl border bg-card shadow-xs">
       <Table aria-label="폴더 내 문서" className="table-fixed @max-2xl:block">
@@ -152,7 +170,11 @@ function DocumentTable({ rows }: { rows: ProjectDocument[] }) {
         </TableHeader>
         <TableBody className="@max-2xl:block">
           {rows.map((doc) => (
-            <DocumentRow key={doc.kind + doc.row.id} doc={doc} />
+            <DocumentRow
+              key={doc.kind + doc.row.id}
+              doc={doc}
+              selection={selection}
+            />
           ))}
         </TableBody>
       </Table>
@@ -160,7 +182,13 @@ function DocumentTable({ rows }: { rows: ProjectDocument[] }) {
   )
 }
 
-function DocumentRow({ doc }: { doc: ProjectDocument }) {
+function DocumentRow({
+  doc,
+  selection,
+}: {
+  doc: ProjectDocument
+  selection: SelectionControl<ProjectDocument["row"]>
+}) {
   const { openDraft } = useQuotePreviews()
   const quote = doc.kind === "quote"
   const Icon = quote ? FileText : NotebookText
@@ -171,45 +199,54 @@ function DocumentRow({ doc }: { doc: ProjectDocument }) {
     ? doc.row.clientName
     : doc.row.author && "작성자 " + doc.row.author
   return (
-    <TableRow className="focus-within:bg-accent/25 hover:bg-accent/25 @max-2xl:grid @max-2xl:grid-cols-[minmax(0,1fr)_auto] @max-2xl:items-center @max-2xl:gap-x-2 @max-2xl:gap-y-1 @max-2xl:p-4 @max-2xl:[&_td]:p-0 @2xl:[&_td]:h-[86px]">
+    <TableRow
+      data-state={
+        selection.active && selection.isSelected(doc.row)
+          ? "selected"
+          : undefined
+      }
+      className="focus-within:bg-accent/25 hover:bg-accent/25 @max-2xl:grid @max-2xl:grid-cols-[minmax(0,1fr)_auto] @max-2xl:items-center @max-2xl:gap-x-2 @max-2xl:gap-y-1 @max-2xl:p-4 @max-2xl:[&_td]:p-0 @2xl:[&_td]:h-[86px]"
+    >
       <TableCell className="pl-5 whitespace-normal @max-2xl:col-start-1 @max-2xl:col-end-3 @max-2xl:row-start-1 @max-2xl:mr-9 @max-2xl:mb-2 @4xl:pl-6">
-        <Link
-          onNavigate={guardNavigation}
-          href={`/${quote ? "quotes" : "minutes"}/${doc.row.id}`}
-          className="flex w-fit max-w-full items-center gap-3 rounded-md wrap-anywhere break-keep hover:text-primary focus-visible:outline-ring"
-        >
-          <span
-            className={cn(
-              "grid size-10 shrink-0 place-items-center rounded-xl @max-2xl:size-8 @max-2xl:rounded-lg",
-              quote
-                ? "bg-accent text-primary"
-                : "bg-teal-500/10 text-teal-700 dark:text-teal-300"
-            )}
+        <Selectable selection={selection} item={doc.row} name={title}>
+          <Link
+            onNavigate={guardNavigation}
+            href={`/${quote ? "quotes" : "minutes"}/${doc.row.id}`}
+            className="flex w-fit max-w-full items-center gap-3 rounded-md wrap-anywhere break-keep hover:text-primary focus-visible:outline-ring"
           >
-            <Icon
-              aria-hidden
-              className="size-[18px] stroke-[1.7] @max-2xl:size-4"
-            />
-          </span>
-          <span className="grid min-w-0 gap-1">
-            <span className="text-[15px] leading-5 font-semibold tracking-tight">
-              {title}
-              <LinkPending className="ml-1.5 inline-block align-[-3px]" />
+            <span
+              className={cn(
+                "grid size-10 shrink-0 place-items-center rounded-xl @max-2xl:size-8 @max-2xl:rounded-lg",
+                quote
+                  ? "bg-accent text-primary"
+                  : "bg-teal-500/10 text-teal-700 dark:text-teal-300"
+              )}
+            >
+              <Icon
+                aria-hidden
+                className="size-[18px] stroke-[1.7] @max-2xl:size-4"
+              />
             </span>
-            <span className="text-[13px] leading-5 text-muted-foreground @max-2xl:text-xs">
-              <span
-                className={cn(
-                  "font-medium",
-                  quote ? "text-primary" : "text-teal-700 dark:text-teal-300"
-                )}
-              >
-                {quote ? "견적서" : "회의록"}
+            <span className="grid min-w-0 gap-1">
+              <span className="text-[15px] leading-5 font-semibold tracking-tight">
+                {title}
+                <LinkPending className="ml-1.5 inline-block align-[-3px]" />
               </span>
-              {detail && " · " + detail}
-              {doc.row.isCopy && " · 복제본"}
+              <span className="text-[13px] leading-5 text-muted-foreground @max-2xl:text-xs">
+                <span
+                  className={cn(
+                    "font-medium",
+                    quote ? "text-primary" : "text-teal-700 dark:text-teal-300"
+                  )}
+                >
+                  {quote ? "견적서" : "회의록"}
+                </span>
+                {detail && " · " + detail}
+                {doc.row.isCopy && " · 복제본"}
+              </span>
             </span>
-          </span>
-        </Link>
+          </Link>
+        </Selectable>
       </TableCell>
       <TableCell className="text-center whitespace-normal tabular-nums @max-2xl:col-start-1 @max-2xl:row-start-2 @max-2xl:text-left">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 wrap-anywhere @2xl:flex-col">

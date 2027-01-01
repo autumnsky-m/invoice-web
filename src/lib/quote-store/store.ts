@@ -294,7 +294,8 @@ const trashResult = z.discriminatedUnion("ok", [
 ])
 async function changeTrash(
   input: MoveTarget | TrashSelection,
-  action: "move_to_trash" | "restore_trash" | "purge_trash"
+  action: "move_to_trash" | "restore_trash" | "purge_trash",
+  prune = true
 ): Promise<TrashResult> {
   const client = await createSupabaseClient()
   const { data, error } =
@@ -303,7 +304,7 @@ async function changeTrash(
       : await client.rpc(action, { p_selection: input })
   if (error) return failure
   const result = trashResult.parse(data)
-  if (result.ok && result.quoteIds.length && action === "purge_trash")
+  if (prune && result.ok && result.quoteIds.length && action === "purge_trash")
     await pruneImages()
   return result
 }
@@ -342,5 +343,7 @@ export const quoteStore = {
   moveToTrash: (target: MoveTarget) => changeTrash(target, "move_to_trash"),
   restore: (selection: TrashSelection) =>
     changeTrash(selection, "restore_trash"),
-  purge: (selection: TrashSelection) => changeTrash(selection, "purge_trash"),
+  purge: (selection: TrashSelection, prune?: boolean) =>
+    changeTrash(selection, "purge_trash", prune),
+  pruneImages,
 }

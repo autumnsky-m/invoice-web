@@ -8,9 +8,12 @@ import { ListSearch } from "@/components/common/list-search"
 import { OperatorPageHeader } from "@/components/layout/operator-page-header"
 import { useMinutesPreviews } from "@/components/providers/minutes-preview-provider"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
+import { BulkMoveBar } from "@/components/sections/trash/bulk-move"
 import { Button } from "@/components/ui/button"
+import { useSelection } from "@/hooks/use-selection"
 import { formatNumber } from "@/lib/format"
 import { matchesMinutes, type MinutesListRow } from "@/lib/minutes/list"
+import { canMove, selectionKey } from "@/lib/quote/selection"
 
 import { MinutesTable } from "./minutes-table"
 
@@ -35,6 +38,7 @@ export function MinutesList({ rows }: { rows: MinutesListRow[] }) {
   const searchRef = useRef<HTMLInputElement>(null)
   const query = search.trim()
   const visible = rows.filter((row) => matchesMinutes(row, query))
+  const selection = useSelection<MinutesListRow>(visible, selectionKey, canMove)
   const Icon = query ? SearchX : NotebookText
 
   function clearSearch() {
@@ -69,8 +73,9 @@ export function MinutesList({ rows }: { rows: MinutesListRow[] }) {
             placeholder="회의명·프로젝트·작성자 검색"
           />
         </div>
+        <BulkMoveBar selection={selection} focusRef={searchRef} />
         {visible.length ? (
-          <MinutesTable rows={visible} />
+          <MinutesTable rows={visible} selection={selection} />
         ) : (
           <div className="flex flex-1 flex-col justify-center py-10 break-keep">
             <EmptyState

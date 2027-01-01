@@ -1,6 +1,7 @@
 import { FolderClosed, NotebookText } from "lucide-react"
 import Link from "next/link"
 
+import { Selectable } from "@/components/common/selection-bar"
 import { guardNavigation } from "@/hooks/use-unsaved-guard"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -11,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import type { SelectionControl } from "@/hooks/use-selection"
 import { minutesLabels as labels } from "@/lib/minutes/labels"
 import {
   type MinutesListRow,
@@ -39,7 +41,13 @@ export function MinutesStatus({
   )
 }
 
-export function MinutesTable({ rows }: { rows: MinutesListRow[] }) {
+export function MinutesTable({
+  rows,
+  selection,
+}: {
+  rows: MinutesListRow[]
+  selection: SelectionControl<MinutesListRow>
+}) {
   return (
     <div className="overflow-clip rounded-2xl border bg-card shadow-xs">
       <Table aria-label="회의록 목록" className="table-fixed @max-2xl:block">
@@ -63,29 +71,40 @@ export function MinutesTable({ rows }: { rows: MinutesListRow[] }) {
           {rows.map((row) => (
             <TableRow
               key={row.id}
+              data-state={
+                selection.active && selection.isSelected(row)
+                  ? "selected"
+                  : undefined
+              }
               className="focus-within:bg-accent/30 hover:bg-accent/30 @max-2xl:grid @max-2xl:grid-cols-[minmax(0,1fr)_auto_2rem] @max-2xl:items-center @max-2xl:gap-x-2 @max-2xl:gap-y-2 @max-2xl:p-4 @max-2xl:[&_td]:p-0 @2xl:[&_td]:h-[72px]"
             >
               <TableCell className="pl-4 whitespace-normal @max-2xl:col-span-2 @4xl:pl-6">
-                <Link
-                  href={`/minutes/${row.id}`}
-                  onNavigate={guardNavigation}
-                  className="flex cursor-pointer items-center gap-3 rounded-sm text-left text-[15px] leading-6 font-semibold tracking-tight wrap-anywhere break-keep outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                <Selectable
+                  selection={selection}
+                  item={row}
+                  name={row.title || labels.untitled}
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-accent/75 text-primary @max-4xl:hidden">
-                    <NotebookText
-                      aria-hidden
-                      className="size-[18px] stroke-[1.7]"
-                    />
-                  </span>
-                  <span>
-                    {row.title || labels.untitled}
-                    {row.isCopy && (
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        복제본
-                      </span>
-                    )}
-                  </span>
-                </Link>
+                  <Link
+                    href={`/minutes/${row.id}`}
+                    onNavigate={guardNavigation}
+                    className="flex cursor-pointer items-center gap-3 rounded-sm text-left text-[15px] leading-6 font-semibold tracking-tight wrap-anywhere break-keep outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-accent/75 text-primary @max-4xl:hidden">
+                      <NotebookText
+                        aria-hidden
+                        className="size-[18px] stroke-[1.7]"
+                      />
+                    </span>
+                    <span>
+                      {row.title || labels.untitled}
+                      {row.isCopy && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          복제본
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                </Selectable>
               </TableCell>
               <TableCell className="wrap-anywhere break-keep whitespace-normal @max-2xl:col-span-3 @max-2xl:row-start-2 @max-2xl:text-[13px] @max-2xl:text-muted-foreground">
                 <span className="flex items-center gap-1.5">

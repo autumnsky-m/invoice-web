@@ -1,15 +1,122 @@
 import { RotateCcw, Trash2 } from "lucide-react"
-import { useRef, useState } from "react"
+import { useRef, useState, type RefObject } from "react"
 
+import { SelectionBar } from "@/components/common/selection-bar"
 import { Button } from "@/components/ui/button"
+import type { Selection } from "@/hooks/use-selection"
+import { formatNumber } from "@/lib/format"
 import {
-  documentCounts,
-  type TrashBatch,
-  type TrashSelection,
-} from "@/lib/quote/trash"
+  contentsLabel,
+  namesLabel,
+  trashContentOf,
+  trashNameOf,
+  trashSelectionOf,
+  type TrashItem,
+} from "@/lib/quote/selection"
+import { documentCounts, type TrashBatch } from "@/lib/quote/trash"
 
 import { TrashDialog } from "./trash-dialog"
-import { resolveTrashItem } from "./trash-operations"
+import { resolveManyTrashItems, resolveTrashItem } from "./trash-operations"
+
+/** 휴지통의 다중 선택 막대와 일괄 복원·영구 삭제 확인 창 */
+export function BulkTrashBar({
+  selection,
+  focusRef,
+}: {
+  selection: Selection<TrashItem>
+  focusRef: RefObject<HTMLElement | null>
+}) {
+  const restoreRef = useRef<HTMLButtonElement>(null)
+  const purgeRef = useRef<HTMLButtonElement>(null)
+  const [request, setRequest] = useState<{
+    action: "restore" | "purge"
+    items: TrashItem[]
+  } | null>(null)
+  const empty = !selection.picked.length
+
+  return (
+    <SelectionBar selection={selection}>
+      <Button
+        ref={restoreRef}
+        type="button"
+        size="lg"
+        variant="outline"
+        className="text-primary"
+        disabled={empty}
+        onClick={() =>
+          setRequest({ action: "restore", items: selection.picked })
+        }
+      >
+        <RotateCcw aria-hidden />
+        복원
+      </Button>
+      <Button
+        ref={purgeRef}
+        type="button"
+        size="lg"
+        variant="destructive"
+        disabled={empty}
+        onClick={() => setRequest({ action: "purge", items: selection.picked })}
+      >
+        <Trash2 aria-hidden />
+        영구 삭제
+      </Button>
+      {request && (
+        <TrashDialog
+          action={request.action}
+          name={`선택한 ${formatNumber(request.items.length)}개 항목`}
+          open
+          onOpenChange={(open) => {
+            if (!open) setRequest(null)
+          }}
+          onConfirm={async () => {
+            const outcome = await resolveManyTrashItems(
+              request.items.map(trashSelectionOf),
+              request.action
+            )
+            if (outcome === "done") {
+              selection.stop()
+              requestAnimationFrame(() => focusRef.current?.focus())
+            }
+            return outcome !== "failed"
+          }}
+          triggerRef={request.action === "restore" ? restoreRef : purgeRef}
+        >
+          {contentsLabel(request.items.map(trashContentOf))}을{" "}
+          {request.action === "purge" ? (
+            <>
+              영구 삭제합니다.
+              <span className="mt-1 block wrap-anywhere">
+                {namesLabel(request.items.map(trashNameOf))}
+              </span>
+              <span className="mt-1 block font-medium text-destructive">
+                영구 삭제하면 복원할 수 없습니다.
+              </span>
+            </>
+          ) : (
+            <>
+              복원합니다.
+              <span className="mt-1 block">
+                같은 이름의 폴더가 있으면 합칩니다. 기존 문서는 덮어쓰지
+                않습니다.
+              </span>
+              {request.items.some((item) => {
+                const content = trashContentOf(item)
+                return "quotes" in content
+                  ? content.minutes.length > 0
+                  : "writtenOn" in content
+              }) && (
+                <span className="mt-1 block">
+                  복원한 회의록은 비공개입니다.
+                </span>
+              )}
+            </>
+          )}
+        </TrashDialog>
+      )}
+    </SelectionBar>
+  )
+}
 
 export function TrashActions({
   batch,
@@ -41,17 +148,7 @@ export function TrashActions({
     : hasMinutes
       ? "회의록 1건과 후속 업무를"
       : "견적 1건과 모든 안·품목을"
-  const batchId = batch.id
-  const selection: TrashSelection = child
-    ? "writtenOn" in child
-      ? { kind: "minutes", batchId, minutesId: child.id }
-      : { kind: "quote", batchId, quoteId: child.id }
-    : {
-        kind: "batch",
-        batchId,
-        count,
-        minutesIds: batch.minutes.map((m) => m.id),
-      }
+  const selection = trashSelectionOf({ batch, child })
 
   return (
     <div className="flex items-center justify-end gap-1.5 @max-4xl:gap-2">

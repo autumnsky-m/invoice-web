@@ -2,7 +2,6 @@
 
 import { meetingDay, meetingTime } from "@/lib/minutes/list"
 import { guardNavigation } from "@/hooks/use-unsaved-guard"
-import { minutesLabels } from "@/lib/minutes/labels"
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,6 +16,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useId, useRef, useState } from "react"
 
 import { EmptyState } from "@/components/common/empty-state"
+import { Selectable } from "@/components/common/selection-bar"
 import { OperatorPageHeader } from "@/components/layout/operator-page-header"
 import {
   Table,
@@ -26,13 +26,15 @@ import {
   TableHead,
   TableRow,
 } from "@/components/ui/table"
+import { useSelection, type SelectionControl } from "@/hooks/use-selection"
 import {
   formatCurrency,
   formatDate,
   formatKoreaDateTime,
   formatNumber,
 } from "@/lib/format"
-import { normalizeProjectName, quoteDisplayName } from "@/lib/quote/projects"
+import { normalizeProjectName } from "@/lib/quote/projects"
+import { trashNameOf, type TrashItem } from "@/lib/quote/selection"
 import {
   DAY_MS,
   documentCounts,
@@ -42,7 +44,7 @@ import {
 } from "@/lib/quote/trash"
 import { cn } from "@/lib/utils"
 
-import { TrashActions } from "./trash-actions"
+import { BulkTrashBar, TrashActions } from "./trash-actions"
 
 function Remaining({ batch, now }: { batch: TrashBatch; now: number }) {
   const deadline = expiresAt(batch)
@@ -74,10 +76,7 @@ function Remaining({ batch, now }: { batch: TrashBatch; now: number }) {
   )
 }
 
-type Item = {
-  batch: TrashBatch
-  child?: TrashBatch["quotes"][number] | TrashBatch["minutes"][number]
-}
+const itemKey = ({ batch, child }: TrashItem) => child?.id ?? batch.id
 
 export function TrashList({
   trash,
@@ -135,12 +134,13 @@ export function TrashList({
     return () => cancelAnimationFrame(frame)
   }, [trash])
   const names = new Set(activeNames)
-  const items: Item[] = current
+  const items: TrashItem[] = current
     ? [...current.quotes, ...current.minutes].map((child) => ({
         batch: current,
         child,
       }))
     : trash.map((batch) => ({ batch }))
+  const selection = useSelection(items, itemKey)
 
   return (
     <>
@@ -191,6 +191,7 @@ export function TrashList({
             삭제됩니다.
           </p>
         </div>
+        <BulkTrashBar selection={selection} focusRef={titleRef} />
         {items.length === 0 ? (
           <EmptyState
             illustration={
@@ -237,6 +238,7 @@ export function TrashList({
                     child={child}
                     names={names}
                     now={now}
+                    selection={selection}
                   />
                 ))}
               </TableBody>
@@ -253,15 +255,18 @@ function TrashRow({
   child,
   names,
   now,
-}: Item & { names: Set<string>; now: number }) {
+  selection,
+}: TrashItem & {
+  names: Set<string>
+  now: number
+  selection: SelectionControl<TrashItem>
+}) {
   const folder = child ? undefined : batch.folder
   const detailsId = useId()
   const row = child ?? batch.quotes[0] ?? batch.minutes[0]
   const isMinutes = !!row && "writtenOn" in row
   const kind = folder ? "폴더" : isMinutes ? "회의록" : "견적서"
-  const name =
-    folder ??
-    (isMinutes ? row.title || minutesLabels.untitled : quoteDisplayName(row))
+  const name = trashNameOf({ batch, child })
   const destination =
     folder ?? normalizeProjectName(isMinutes ? row.project : row.title)
   const Icon = folder ? FolderClosed : isMinutes ? NotebookText : FileText
@@ -318,24 +323,33 @@ function TrashRow({
     </>
   )
   return (
-    <TableRow className="@max-4xl:grid @max-4xl:grid-cols-[minmax(0,1fr)_auto] @max-4xl:items-center @max-4xl:gap-y-2 @max-4xl:p-4 @max-4xl:[&_td]:p-0">
+    <TableRow
+      data-state={
+        selection.active && selection.isSelected({ batch, child })
+          ? "selected"
+          : undefined
+      }
+      className="@max-4xl:grid @max-4xl:grid-cols-[minmax(0,1fr)_auto] @max-4xl:items-center @max-4xl:gap-y-2 @max-4xl:p-4 @max-4xl:[&_td]:p-0"
+    >
       <TableCell className="py-4 pl-5 whitespace-normal @max-4xl:col-span-2 @max-4xl:row-start-1 @max-4xl:pb-1!">
-        {folder && (batch.quotes.length || batch.minutes.length) ? (
-          <Link
-            onNavigate={guardNavigation}
-            href={`/trash?folder=${batch.id}`}
-            aria-label={name + " 폴더 열기"}
-            className="flex min-w-0 items-center gap-3 rounded-lg hover:text-primary focus-visible:outline-ring"
-          >
-            {label}
-            <ChevronRight
-              aria-hidden
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-          </Link>
-        ) : (
-          <span className="flex min-w-0 items-center gap-3">{label}</span>
-        )}
+        <Selectable selection={selection} item={{ batch, child }} name={name}>
+          {folder && (batch.quotes.length || batch.minutes.length) ? (
+            <Link
+              onNavigate={guardNavigation}
+              href={`/trash?folder=${batch.id}`}
+              aria-label={name + " 폴더 열기"}
+              className="flex min-w-0 items-center gap-3 rounded-lg hover:text-primary focus-visible:outline-ring"
+            >
+              {label}
+              <ChevronRight
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </Link>
+          ) : (
+            <span className="flex min-w-0 items-center gap-3">{label}</span>
+          )}
+        </Selectable>
       </TableCell>
       <TableCell className="text-muted-foreground @max-4xl:sr-only">
         {kind}

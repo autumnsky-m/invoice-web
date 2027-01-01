@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache"
 
 import {
   moveToTrashAction,
+  moveManyToTrashAction,
+  resolveManyTrashAction,
   restoreAction,
   purgeAction,
   createFolderAction,
@@ -29,6 +31,7 @@ vi.mock("./store", async (importOriginal) => ({
     moveToTrash: vi.fn(),
     restore: vi.fn(),
     purge: vi.fn(),
+    pruneImages: vi.fn(),
     createFolder: vi.fn(),
     setAlias: vi.fn(),
     saveSupplier: vi.fn(),
@@ -202,6 +205,87 @@ describe("휴지통 서버 액션", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/trash")
   })
 
+  it("여러 건은 순서대로 처리해 일부가 실패해도 계속하고 화면은 한 번 갱신한다", async () => {
+    const ids = [randomUUID(), randomUUID(), randomUUID()]
+    const moved = (quoteId: string) => ({
+      ok: true as const,
+      batchId: randomUUID(),
+      quoteIds: [quoteId],
+      minutesIds: [],
+    })
+    const first = moved(ids[0])
+    const last = moved(ids[2])
+    vi.mocked(quoteStore.moveToTrash)
+      .mockResolvedValueOnce(first)
+      .mockRejectedValueOnce(new Error("private"))
+      .mockResolvedValueOnce(last)
+    expect(
+      await moveManyToTrashAction(ids.map((id) => ({ kind: "quote", id })))
+    ).toEqual([first, failed, last])
+    expect(
+      vi.mocked(revalidatePath).mock.calls.filter(([path]) => path === "/trash")
+    ).toHaveLength(1)
+  })
+
+  it("여러 건 복원과 영구 삭제는 고른 동작만 실행한다", async () => {
+    const batchId = randomUUID()
+    const result = {
+      ok: true as const,
+      batchId,
+      quoteIds: [],
+      minutesIds: [],
+    }
+    vi.mocked(quoteStore.purge).mockResolvedValue(result)
+    const selections = [
+      { kind: "batch" as const, batchId, count: 0 },
+      { kind: "quote" as const, batchId, quoteId: randomUUID() },
+    ]
+    expect(await resolveManyTrashAction(selections, "purge")).toEqual([
+      result,
+      result,
+    ])
+    expect(quoteStore.purge).toHaveBeenCalledTimes(2)
+    expect(quoteStore.purge).toHaveBeenLastCalledWith(selections[1], false)
+    expect(quoteStore.restore).not.toHaveBeenCalled()
+    expect(quoteStore.pruneImages).not.toHaveBeenCalled()
+  })
+
+  it("여러 건 영구 삭제의 이미지 정리는 한 번만 한다", async () => {
+    const batchId = randomUUID()
+    vi.mocked(quoteStore.purge).mockImplementation(async () => ({
+      ok: true,
+      batchId,
+      quoteIds: [randomUUID()],
+      minutesIds: [],
+    }))
+    await resolveManyTrashAction(
+      [
+        { kind: "quote", batchId, quoteId: randomUUID() },
+        { kind: "quote", batchId, quoteId: randomUUID() },
+      ],
+      "purge"
+    )
+    expect(quoteStore.pruneImages).toHaveBeenCalledTimes(1)
+  })
+
+  it("목록이 비었거나 하나라도 잘못되면 아무것도 처리하지 않는다", async () => {
+    const batch = { kind: "batch" as const, batchId: randomUUID(), count: 1 }
+    expect(await moveManyToTrashAction([])).toBeNull()
+    expect(
+      await moveManyToTrashAction([
+        { kind: "quote", id: randomUUID() },
+        { kind: "quote", id: "없음" },
+      ])
+    ).toBeNull()
+    expect(await resolveManyTrashAction([], "purge")).toBeNull()
+    expect(
+      await resolveManyTrashAction([batch], "moveToTrash" as "purge")
+    ).toBeNull()
+    expect(quoteStore.moveToTrash).not.toHaveBeenCalled()
+    expect(quoteStore.purge).not.toHaveBeenCalled()
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
   it("이동 대상이 달라졌을 때 최신 목록을 갱신한다", async () => {
     vi.mocked(quoteStore.moveToTrash).mockResolvedValueOnce({
       ok: false,
@@ -230,6 +314,8 @@ it("승인되지 않은 요청은 입력 검증과 저장소 접근 전에 모�
     () => moveToTrashAction({ kind: "quote", id: "" }),
     () => restoreAction({ kind: "batch", batchId: "", count: 1 }),
     () => purgeAction({ kind: "batch", batchId: "", count: 1 }),
+    () => moveManyToTrashAction([]),
+    () => resolveManyTrashAction([], "purge"),
     () => saveCopyAction(values),
   ]
   for (const action of actions) {

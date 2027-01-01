@@ -14,13 +14,21 @@ import { NewProjectMenu } from "@/components/layout/new-project-menu"
 import { OperatorPageHeader } from "@/components/layout/operator-page-header"
 import { QuoteListEmpty } from "@/components/layout/quote-list-empty"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
+import { BulkMoveBar } from "@/components/sections/trash/bulk-move"
 import { useRefreshOnReturn } from "@/hooks/use-refresh-on-return"
+import { useSelection } from "@/hooks/use-selection"
 import { formatNumber } from "@/lib/format"
 import {
   groupProjects,
   matchesProjectText,
   matchesQuote,
 } from "@/lib/quote/projects"
+import {
+  canMove,
+  folderKeyOf,
+  selectionKey,
+  type Movable,
+} from "@/lib/quote/selection"
 import type { ProjectFolder, QuoteListRow } from "@/lib/quote/types"
 
 import { NewFolderDialog, ProjectFolders } from "./project-folders"
@@ -115,6 +123,13 @@ function ProjectBrowser({
   const visible = query
     ? source.filter((row) => matchesQuote(row, query))
     : source
+  // 폴더 안에서는 ProjectDocuments가 따로 선택을 관리합니다.
+  const selection = useSelection<Movable>(
+    current ? [] : [...filteredFolders, ...visible],
+    selectionKey,
+    canMove,
+    folderKeyOf
+  )
 
   function clearSearch() {
     setSearch("")
@@ -194,8 +209,24 @@ function ProjectBrowser({
                   `검색 결과 폴더 ${filteredFolders.length}개, 견적 ${visible.length}건`}
               </span>
             </div>
+            <BulkMoveBar
+              selection={selection}
+              focusRef={searchRef}
+              matches={
+                query
+                  ? (row) =>
+                      "writtenOn" in row
+                        ? matchesMinutes(row, query)
+                        : matchesQuote(row, query)
+                  : undefined
+              }
+            />
             {filteredFolders.length > 0 && (
-              <ProjectFolders folders={filteredFolders} searchRef={searchRef} />
+              <ProjectFolders
+                folders={filteredFolders}
+                searchRef={searchRef}
+                selection={selection}
+              />
             )}
             {!query && !folders.length && unfiled.length > 0 && (
               <p className="rounded-xl border border-dashed bg-card p-5 text-center text-muted-foreground">
@@ -213,7 +244,11 @@ function ProjectBrowser({
                     {formatNumber(visible.length)}건
                   </span>
                 </h2>
-                <QuoteTable data={visible} searchRef={searchRef} />
+                <QuoteTable
+                  data={visible}
+                  searchRef={searchRef}
+                  selection={selection}
+                />
               </section>
             ) : (
               !filteredFolders.length && (

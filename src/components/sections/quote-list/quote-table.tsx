@@ -1,6 +1,7 @@
 import { FlexRender, useTable } from "@tanstack/react-table"
 import { useEffect, useRef, type RefObject } from "react"
 
+import { Selectable } from "@/components/common/selection-bar"
 import { moveProjectItem } from "@/components/sections/trash/trash-operations"
 import { useQuotePreviews } from "@/components/providers/quote-preview-provider"
 import {
@@ -11,6 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import type { SelectionControl } from "@/hooks/use-selection"
+import { quoteDisplayName } from "@/lib/quote/projects"
 import type { QuoteListRow } from "@/lib/quote/types"
 import { cn } from "@/lib/utils"
 
@@ -24,9 +27,11 @@ import { QuoteRowMenu } from "./quote-row-menu"
 export function QuoteTable({
   data,
   searchRef,
+  selection,
 }: {
   data: QuoteListRow[]
   searchRef: RefObject<HTMLInputElement | null>
+  selection: SelectionControl<QuoteListRow>
 }) {
   const { openDraft, opening } = useQuotePreviews()
   const listRef = useRef<HTMLDivElement>(null)
@@ -101,6 +106,11 @@ export function QuoteTable({
           {rows.map((row) => (
             <TableRow
               key={row.id}
+              data-state={
+                selection.active && selection.isSelected(row.original)
+                  ? "selected"
+                  : undefined
+              }
               className="focus-within:bg-accent/30 hover:bg-accent/30 @max-2xl:grid @max-2xl:grid-cols-[minmax(0,1fr)_minmax(4rem,35%)_1.75rem] @max-2xl:items-center @max-2xl:gap-x-2 @max-2xl:gap-y-2 @max-2xl:px-4 @max-2xl:py-4"
             >
               {row.getAllCells().map((cell) => (
@@ -120,6 +130,14 @@ export function QuoteTable({
                       onDuplicate={openDraft}
                       onDelete={deleteQuote}
                     />
+                  ) : cell.column.id === "title" ? (
+                    <Selectable
+                      selection={selection}
+                      item={row.original}
+                      name={quoteDisplayName(row.original)}
+                    >
+                      <FlexRender cell={cell} />
+                    </Selectable>
                   ) : (
                     <FlexRender cell={cell} />
                   )}

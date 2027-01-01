@@ -199,17 +199,37 @@ const trashSelection = z.discriminatedUnion("kind", [
   }),
 ])
 
+function revalidateTrash() {
+  revalidatePath("/quotes")
+  revalidatePath("/trash")
+  revalidatePath("/minutes")
+  revalidatePath("/minutes/[id]", "page")
+  revalidatePath("/quotes/[id]", "page")
+}
+
+const changed = (result: TrashResult) => result.ok || result.reason !== "failed"
+
 async function updateTrash(request: Promise<TrashResult>) {
   const result = await request.catch(() => failed)
-  if (result.ok || result.reason !== "failed") {
-    revalidatePath("/quotes")
-    revalidatePath("/trash")
-    revalidatePath("/minutes")
-    revalidatePath("/minutes/[id]", "page")
-    revalidatePath("/quotes/[id]", "page")
-  }
+  if (changed(result)) revalidateTrash()
   return result
 }
+
+// 한 건씩 순서대로 처리해 하나가 실패해도 나머지는 진행하고, 화면은 한 번만 갱신합니다.
+async function updateManyTrash<T>(
+  inputs: T[],
+  run: (input: T) => Promise<TrashResult>
+) {
+  const results: TrashResult[] = []
+  for (const input of inputs) results.push(await run(input).catch(() => failed))
+  if (results.some(changed)) revalidateTrash()
+  return results
+}
+
+// 개수 상한은 두지 않습니다. [모두 선택]이 항상 되어야 하고 요청 크기는 Next.js가 1MB로 막습니다.
+const moveTargets = z.array(moveTarget).min(1)
+const trashSelections = z.array(trashSelection).min(1)
+const trashActions = z.enum(["restore", "purge"])
 
 export async function moveToTrashAction(target: MoveTarget) {
   await requireMember()
@@ -230,4 +250,33 @@ export async function purgeAction(selection: TrashSelection) {
   const input = trashSelection.safeParse(selection)
   if (!input.success) return failed
   return updateTrash(quoteStore.purge(input.data))
+}
+
+/** 결과는 보낸 순서대로 돌려줍니다. 입력이 잘못되면 아무것도 하지 않고 null입니다. */
+export async function moveManyToTrashAction(targets: MoveTarget[]) {
+  await requireMember()
+  const input = moveTargets.safeParse(targets)
+  if (!input.success) return null
+  return updateManyTrash(input.data, (target) => quoteStore.moveToTrash(target))
+}
+
+export async function resolveManyTrashAction(
+  selections: TrashSelection[],
+  action: "restore" | "purge"
+) {
+  await requireMember()
+  const input = trashSelections.safeParse(selections)
+  const kind = trashActions.safeParse(action)
+  if (!input.success || !kind.success) return null
+  if (kind.data === "restore")
+    return updateManyTrash(input.data, (selection) =>
+      quoteStore.restore(selection)
+    )
+  // 이미지 정리는 미사용 파일 전체를 찾으므로 마지막에 한 번만 합니다.
+  const results = await updateManyTrash(input.data, (selection) =>
+    quoteStore.purge(selection, false)
+  )
+  if (results.some((result) => result.ok && result.quoteIds.length))
+    await quoteStore.pruneImages()
+  return results
 }
