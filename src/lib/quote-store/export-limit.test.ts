@@ -17,7 +17,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const pdf = { kind: "pdf", documentNumber: "issued" } as const
+const pdf = { kind: "pdf", token: "shared" } as const
 
 it("Excel 한도는 현재 회원으로만 확인하고 회원 ID를 전달하지 않는다", async () => {
   memberRpc.mockResolvedValue({ data: 60 })
@@ -26,11 +26,11 @@ it("Excel 한도는 현재 회원으로만 확인하고 회원 ID를 전달하�
   expect(adminRpc).not.toHaveBeenCalled()
 })
 
-it("PDF는 발행번호로 확인하고 취소된 견적의 응답을 구분한다", async () => {
+it("PDF는 공유 토큰으로 확인하고 취소된 견적의 응답을 구분한다", async () => {
   adminRpc.mockResolvedValue({ data: -1 })
   expect(await exportWait(pdf)).toBe(-1)
-  expect(adminRpc).toHaveBeenCalledExactlyOnceWith("pdf_export_wait", {
-    p_number: "issued",
+  expect(adminRpc).toHaveBeenCalledExactlyOnceWith("quote_pdf_wait", {
+    p_token: "shared",
   })
   expect(memberRpc).not.toHaveBeenCalled()
 })

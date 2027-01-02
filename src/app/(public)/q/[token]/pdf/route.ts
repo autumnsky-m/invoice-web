@@ -22,10 +22,7 @@ export async function GET(
   if (!plan) return unavailable(404)
   let stage: "limit" | "generate" = "limit"
   try {
-    const wait = await exportWait({
-      kind: "pdf",
-      documentNumber: quote.documentNumber,
-    })
+    const wait = await exportWait({ kind: "pdf", token })
     if (wait === -1) return unavailable(404)
     if (wait > 0) {
       logExport("pdf", "limit", 429)

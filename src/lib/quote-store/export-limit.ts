@@ -3,7 +3,7 @@ import { createSupabaseClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 type Export =
-  | { kind: "pdf"; documentNumber: string }
+  | { kind: "pdf"; token: string }
   | { kind: "excel" }
   | { kind: "minutes_shared_pdf"; token: string }
   | { kind: "minutes_word" | "minutes_pdf" }
@@ -11,8 +11,8 @@ type Export =
 async function checkLimit(input: Export) {
   switch (input.kind) {
     case "pdf":
-      return createAdminClient().rpc("pdf_export_wait", {
-        p_number: input.documentNumber,
+      return createAdminClient().rpc("quote_pdf_wait", {
+        p_token: input.token,
       })
     case "minutes_shared_pdf":
       return createAdminClient().rpc("shared_minutes_pdf_wait", {

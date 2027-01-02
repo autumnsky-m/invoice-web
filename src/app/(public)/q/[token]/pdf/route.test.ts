@@ -174,7 +174,7 @@ it("고객 링크의 모든 안은 같은 한도를 사용하고 초과 시 대�
   const r = await get("?plan=2")
   expect(wait).toHaveBeenLastCalledWith({
     kind: "pdf",
-    documentNumber: quote.documentNumber,
+    token,
   })
   expect(r.headers.get("Retry-After")).toBe("14")
   expect(await expectError(r, 429)).toContain("14초")

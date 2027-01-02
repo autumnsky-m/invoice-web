@@ -678,6 +678,7 @@ export type Database = {
       }
       published_token: { Args: { p_id: string }; Returns: string }
       purge_trash: { Args: { p_selection: Json }; Returns: Json }
+      quote_pdf_wait: { Args: { p_token: string }; Returns: number }
       record_login: { Args: Record<PropertyKey, never>; Returns: undefined }
       restore_trash: { Args: { p_selection: Json }; Returns: Json }
       review_membership: {
