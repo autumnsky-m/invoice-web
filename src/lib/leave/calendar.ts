@@ -35,9 +35,12 @@ export function leavesOn<T extends Period>(
   return leaves.filter((item) => item.startsOn <= day && item.endsOn >= day)
 }
 
-/** 신청 내역에서 고를 수 있는 해. 최근 해가 먼저입니다. */
-export function historyYears(requests: Period[]) {
-  const years = requests.map((item) => item.startsOn.slice(0, 4))
+/** 신청 내역에서 고를 수 있는 지난 해. 최근 해가 먼저입니다. */
+export function pastYears(requests: Period[], today: string) {
+  const thisYear = today.slice(0, 4)
+  const years = requests
+    .map((item) => item.startsOn.slice(0, 4))
+    .filter((year) => year < thisYear)
   return [...new Set(years)].sort().reverse()
 }
 
@@ -59,22 +62,19 @@ export function hasStatusOption(
 
 /**
  * year는 "current", "all", 또는 "2026". status는 "all" 또는 신청 상태입니다.
- * "current"는 올해(지금 연차 기간이 지난해에 시작했으면 그때)부터 끝나는 신청과
- * 아직 승인을 기다리는 신청입니다.
+ * "current"는 올해와 앞으로의 신청, 그리고 아직 승인을 기다리는 신청입니다.
  */
 export function filterHistory<T extends Period & { status: string }>(
   requests: T[],
   { year, status }: { year: string; status: string },
-  today: string,
-  periodStart?: string
+  today: string
 ) {
   const newYear = `${today.slice(0, 4)}-01-01`
-  const since = periodStart && periodStart < newYear ? periodStart : newYear
   return requests.filter((item) => {
     const inYear =
       year === "all" ||
       (year === "current"
-        ? item.endsOn >= since || item.status === "pending"
+        ? item.endsOn >= newYear || item.status === "pending"
         : item.startsOn.slice(0, 4) === year)
     return inYear && (status === "all" || item.status === status)
   })

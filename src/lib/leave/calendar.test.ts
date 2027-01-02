@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest"
 import {
   filterHistory,
   hasStatusOption,
-  historyYears,
   leaveListDay,
   leaveNames,
   leavesOn,
   monthRange,
+  pastYears,
 } from "./calendar"
 
 // 2027-03-05는 금요일, 03-08은 월요일입니다.
@@ -75,9 +75,9 @@ describe("지난 신청 내역", () => {
   const pick = (year: string, status = "all") =>
     filterHistory(list, { year, status }, today).map((found) => found.startsOn)
 
-  it("기록이 있는 해를 최근 순으로 고를 수 있습니다", () => {
-    expect(historyYears(list)).toEqual(["2028", "2027", "2026", "2025"])
-    expect(historyYears([])).toEqual([])
+  it("지난 해만 최근 순으로 고를 수 있습니다", () => {
+    expect(pastYears(list, today)).toEqual(["2026", "2025"])
+    expect(pastYears([], today)).toEqual([])
   })
 
   it("승인이 없는 회사는 기록이 없으면 승인 대기·반려를 두지 않습니다", () => {
@@ -104,7 +104,7 @@ describe("지난 신청 내역", () => {
     expect(pick("all")).toHaveLength(4)
   })
 
-  it("해를 넘는 휴가, 지금 연차 기간, 승인 대기는 기본에서 보입니다", () => {
+  it("해를 넘는 휴가와 지난해의 승인 대기는 기본에서 보입니다", () => {
     const crossing = {
       ...item("2026-12-30", "confirmed"),
       endsOn: "2027-01-04",
@@ -116,15 +116,8 @@ describe("지난 신청 내역", () => {
       item("2026-02-01", "confirmed"),
     ]
     const current = { year: "current", status: "all" }
-    const starts = (periodStart?: string) =>
-      filterHistory(rows, current, today, periodStart).map((x) => x.startsOn)
-    expect(starts()).toEqual(["2026-12-30", "2026-03-01"])
-    expect(starts("2026-06-01")).toEqual([
-      "2026-12-30",
-      "2026-07-01",
-      "2026-03-01",
-    ])
-    expect(starts("2027-01-01")).toEqual(["2026-12-30", "2026-03-01"])
+    const starts = filterHistory(rows, current, today).map((x) => x.startsOn)
+    expect(starts).toEqual(["2026-12-30", "2026-03-01"])
   })
 
   it("상태를 함께 거릅니다", () => {

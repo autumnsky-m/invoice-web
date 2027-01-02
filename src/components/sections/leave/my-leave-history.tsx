@@ -3,11 +3,7 @@
 import { useState } from "react"
 
 import { Choice } from "@/components/sections/minutes-editor/list-controls"
-import {
-  filterHistory,
-  hasStatusOption,
-  historyYears,
-} from "@/lib/leave/calendar"
+import { filterHistory, hasStatusOption, pastYears } from "@/lib/leave/calendar"
 import {
   formatDays,
   leavePeriodLabel,
@@ -27,7 +23,7 @@ export function MyLeaveHistory({
   mine: MyLeave
   today: string
 }) {
-  const { requests, balance, settings } = mine
+  const { requests, settings } = mine
   const [pickedYear, setYear] = useState("current")
   const [pickedStatus, setStatus] = useState("all")
   const statusOptions: Record<string, string> = {
@@ -41,9 +37,9 @@ export function MyLeaveHistory({
   const status = pickedStatus in statusOptions ? pickedStatus : "all"
   // 키가 숫자 모양이면 객체의 순서가 바뀌므로 y를 붙입니다.
   const yearOptions: Record<string, string> = {
-    current: settings.calcMode === "manual" ? "올해·예정" : "이번 기간·예정",
+    current: `${today.slice(0, 4)}년`,
     ...Object.fromEntries(
-      historyYears(requests).map((value) => [`y${value}`, `${value}년`])
+      pastYears(requests, today).map((value) => [`y${value}`, `${value}년`])
     ),
     all: "최근 4년",
   }
@@ -52,8 +48,7 @@ export function MyLeaveHistory({
   const shown = filterHistory(
     requests,
     { year: year.replace(/^y/, ""), status },
-    today,
-    balance?.startsOn
+    today
   )
   return (
     <section className="rounded-2xl border bg-card p-4 shadow-xs sm:px-5">
