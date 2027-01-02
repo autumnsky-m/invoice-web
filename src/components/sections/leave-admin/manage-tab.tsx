@@ -3,7 +3,7 @@ import type { LeaveAdminData } from "@/lib/leave/rpc"
 import { EmployeesSection } from "./employees-section"
 import { PendingSection } from "./pending-section"
 
-/** 연차 화면의 [승인] 탭. 회사 설정·휴일·퇴사자 기록은 관리자 화면에만 있습니다. */
+/** 연차 화면의 [직원 연차] 탭. 회사 설정·휴일·퇴사자 기록은 관리자 화면에만 있습니다. */
 export function ManageTab({
   data,
   year,

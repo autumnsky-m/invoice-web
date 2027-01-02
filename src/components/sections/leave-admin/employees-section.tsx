@@ -23,7 +23,7 @@ const columns = [
   ["남음", "remaining"],
 ] as const
 
-/** 관리자 화면(admin)과 연차 화면의 [승인] 탭(work)에서 함께 씁니다. */
+/** 관리자 화면(admin)과 연차 화면의 [직원 연차] 탭(work)에서 함께 씁니다. */
 type Base = "admin" | "work"
 
 function YearLink({

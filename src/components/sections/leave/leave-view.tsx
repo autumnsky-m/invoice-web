@@ -119,9 +119,12 @@ export function LeaveView({
             </TabsTrigger>
             {manage && (
               <TabsTrigger value="approve" className={tabClass}>
-                승인
+                직원 연차
                 {manage.count > 0 && (
-                  <Badge className="tabular-nums">{manage.count}</Badge>
+                  <Badge className="min-w-5 bg-destructive px-1.5 text-white tabular-nums">
+                    <span className="sr-only">승인 대기 </span>
+                    {manage.count}
+                  </Badge>
                 )}
               </TabsTrigger>
             )}

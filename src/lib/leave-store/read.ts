@@ -24,7 +24,7 @@ export async function readLeave(month: string, space: string) {
   }
 }
 
-/** [승인] 탭의 승인 대기와 직원별 현황. 대표·관리자만 읽고, 읽지 못하면 null입니다. */
+/** [직원 연차] 탭의 승인 대기와 직원별 현황. 대표·관리자만 읽고, 읽지 못하면 null입니다. */
 export async function readLeaveManage(on: string) {
   if ((await requireMember()).role === "member") notFound()
   const client = await createSupabaseClient()
