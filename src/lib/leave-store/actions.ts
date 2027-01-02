@@ -105,6 +105,14 @@ export async function cancelLeave(request: string) {
   )
 }
 
+/** 본인의 취소한 신청만 지웁니다. */
+export async function deleteLeave(request: string) {
+  if (!id.safeParse(request).success) return invalid
+  return write("member", (client) =>
+    client.rpc("delete_leave", { p_id: request })
+  )
+}
+
 export async function decideLeave(request: string, approve: boolean) {
   if (!id.safeParse(request).success || typeof approve !== "boolean")
     return invalid

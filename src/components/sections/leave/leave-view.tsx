@@ -127,7 +127,7 @@ export function LeaveView({
             )}
           </TabsList>
           <TabsContent value="me">
-            <MyLeaveTab mine={data.mine} />
+            <MyLeaveTab mine={data.mine} today={today} />
           </TabsContent>
           <TabsContent value="team">
             <TeamTab month={month} leaves={data.team} canCancel={!!manage} />

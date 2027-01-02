@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { leaveListDay, leaveNames, leavesOn, monthRange } from "./calendar"
+import {
+  filterHistory,
+  leaveListDay,
+  leaveNames,
+  leavesOn,
+  monthRange,
+  pastYears,
+} from "./calendar"
 
 // 2027-03-05는 금요일, 03-08은 월요일입니다.
 const leave = { startsOn: "2027-03-05", endsOn: "2027-03-09" }
@@ -48,5 +55,60 @@ describe("휴가 달력", () => {
       )
     ).toBeNull()
     expect(leaveListDay(leave, "2027-04", [])).toBeNull()
+  })
+})
+
+describe("지난 신청 내역", () => {
+  const today = "2027-03-02"
+  const item = (startsOn: string, status: string) => ({
+    startsOn,
+    endsOn: startsOn,
+    status,
+  })
+  const list = [
+    item("2028-01-03", "pending"),
+    item("2027-02-01", "cancelled"),
+    item("2026-12-30", "confirmed"),
+    item("2025-05-02", "cancelled"),
+  ]
+  const pick = (year: string, status = "all") =>
+    filterHistory(list, { year, status }, today).map((found) => found.startsOn)
+
+  it("지난 해만 최근 순으로 고를 수 있습니다", () => {
+    expect(pastYears(list, today)).toEqual(["2026", "2025"])
+  })
+
+  it("기본은 올해와 앞으로의 신청입니다", () => {
+    expect(pick("current")).toEqual(["2028-01-03", "2027-02-01"])
+    expect(pick("2026")).toEqual(["2026-12-30"])
+    expect(pick("all")).toHaveLength(4)
+  })
+
+  it("해를 넘는 휴가, 지금 연차 기간, 승인 대기는 기본에서 보입니다", () => {
+    const crossing = {
+      ...item("2026-12-30", "confirmed"),
+      endsOn: "2027-01-04",
+    }
+    const rows = [
+      crossing,
+      item("2026-07-01", "confirmed"),
+      item("2026-03-01", "pending"),
+      item("2026-02-01", "confirmed"),
+    ]
+    const current = { year: "current", status: "all" }
+    const starts = (periodStart?: string) =>
+      filterHistory(rows, current, today, periodStart).map((x) => x.startsOn)
+    expect(starts()).toEqual(["2026-12-30", "2026-03-01"])
+    expect(starts("2026-06-01")).toEqual([
+      "2026-12-30",
+      "2026-07-01",
+      "2026-03-01",
+    ])
+    expect(starts("2027-01-01")).toEqual(["2026-12-30", "2026-03-01"])
+  })
+
+  it("상태를 함께 거릅니다", () => {
+    expect(pick("all", "cancelled")).toEqual(["2027-02-01", "2025-05-02"])
+    expect(pick("current", "confirmed")).toEqual([])
   })
 })
