@@ -785,7 +785,6 @@ export type Database = {
         Returns: string
       }
       open_new_quote: { Args: { p_exclude: string[] }; Returns: string }
-      pdf_export_wait: { Args: { p_number: string }; Returns: number }
       profile_photo_path: { Args: { p_photo: string }; Returns: string }
       profile_photo_visible: { Args: { p_photo: string }; Returns: boolean }
       publish_quote: {

@@ -6,7 +6,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = pg_temp, extensions, public, pg_catalog;
 create temporary table test_results(line text);
 grant insert on test_results to authenticated, service_role;
-select plan(102);
+select plan(101);
 
 -- 1 A대표, 2 A회원, 3 A관리자, 4 A대기, 5 B대표, 6 B관리자, 7 B회원, 8 초대 없는 계정
 create temporary table actors as
@@ -251,7 +251,6 @@ insert into test_results select is(public.customer_quote(token)->'supplierSnapsh
 insert into test_results select is(public.customer_quote(token_b)->'supplierSnapshot'->>'companyName','검토-B상사',
   'B 고객 링크는 B의 공급자') from ids;
 insert into test_results select is(public.quote_pdf_wait(token),0,'토큰으로 PDF 제한 확인') from ids;
-insert into test_results select is(public.pdf_export_wait(number),-1,'겹치는 문서번호로는 아무 문서도 고르지 않음') from ids;
 insert into test_results select ok(public.shared_minutes(share) is not null,'A 회의록 공유 링크') from ids;
 insert into test_results select is(public.shared_minutes_pdf_wait(share),0,'A 공유 회의록 PDF 제한') from ids;
 reset role;
@@ -316,7 +315,7 @@ insert into test_results select is((select coalesce(string_agg(proname,',' order
     'create_quote','create_quote_copy','customer_quote','duplicate_minutes','duplicate_quote','editor_minutes',
     'editor_quote','excel_export_wait','leave_minutes','leave_quote','list_document_trash','list_minutes_rows',
     'list_quote_rows','list_trash','member_change','member_directory','minutes_export_wait','move_to_trash',
-    'my_membership','open_new_minutes','open_new_quote','pdf_export_wait','profile_photo_visible','publish_quote',
+    'my_membership','open_new_minutes','open_new_quote','profile_photo_visible','publish_quote',
     'published_token','purge_trash','quote_pdf_wait','record_login','restore_trash','review_membership',
     'save_minutes','save_profile','save_quote','save_supplier','set_minutes_task_status','set_quote_alias',
     'share_minutes','shared_minutes','shared_minutes_pdf_wait','start_recheck','team_members','trashed_minutes',
@@ -337,7 +336,7 @@ insert into test_results select is((select coalesce(string_agg(proname,',' order
     -- auth·storage를 읽으며 공간이나 본인으로 직접 거름
     'member_directory','save_profile','supplier_image','record_quote_change',
     -- 로그인 없는 링크(토큰)와 서버 정리 작업
-    'customer_quote','shared_minutes','shared_minutes_pdf_wait','quote_pdf_wait','pdf_export_wait',
+    'customer_quote','shared_minutes','shared_minutes_pdf_wait','quote_pdf_wait',
     'profile_photo_path','unused_supplier_images','cleanup_ticket','take_cleanup','finish_cleanup'])),
   '','definer 함수는 app_tenant 소유이거나 예외 목록');
 insert into test_results select ok(not rolsuper and not rolbypassrls and not rolcanlogin,'전용 역할은 RLS를 받음')

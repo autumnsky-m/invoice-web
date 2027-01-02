@@ -21,10 +21,12 @@ returns void language sql as $$
 $$;
 
 grant execute on function pg_temp.login_as(integer,text) to authenticated;
-create temporary table example as select gen_random_uuid() id,gen_random_uuid()::text num;
+create temporary table example as
+  select id,num,replace(gen_random_uuid()::text,'-','')||substr(num,1,8)||substr(num,1,8) token
+  from (select gen_random_uuid() id,gen_random_uuid()::text num) source;
 grant select on example to service_role;
 insert into public.quotes(id,document_number,share_token,status,supplier_snapshot)
- select id,num,replace(gen_random_uuid()::text,'-','')||substr(num,1,8)||substr(num,1,8),'published','{}' from example;
+ select id,num,token,'published','{}' from example;
 
 set local role authenticated;
 select pg_temp.login_as(1);
@@ -34,7 +36,7 @@ begin
     if public.excel_export_wait() is distinct from 0 then raise exception 'excel slot'; end if;
   end loop;
   if not coalesce(public.excel_export_wait() between 1 and 60,false) then raise exception 'excel limit'; end if;
-  if has_function_privilege('authenticated','public.pdf_export_wait(text)','execute')
+  if has_function_privilege('authenticated','public.quote_pdf_wait(text)','execute')
     or has_table_privilege('authenticated','private.export_windows','select')
     or has_function_privilege('anon','public.excel_export_wait()','execute')
     then raise exception 'unexpected grant'; end if;
@@ -45,20 +47,20 @@ do $$ begin
 end $$;
 set local role service_role;
 do $$
-declare doc text:=(select num from example);
+declare doc text:=(select token from example);
 begin
   for n in 1..20 loop
-    if public.pdf_export_wait(doc) is distinct from 0 then raise exception 'pdf slot'; end if;
+    if public.quote_pdf_wait(doc) is distinct from 0 then raise exception 'pdf slot'; end if;
   end loop;
-  if not coalesce(public.pdf_export_wait(doc) between 1 and 60,false) then raise exception 'pdf limit'; end if;
-  if public.pdf_export_wait(doc||'-missing') is distinct from -1 then raise exception 'missing document'; end if;
+  if not coalesce(public.quote_pdf_wait(doc) between 1 and 60,false) then raise exception 'pdf limit'; end if;
+  if public.quote_pdf_wait(doc||'-missing') is distinct from -1 then raise exception 'missing document'; end if;
 end $$;
 reset role;
 update private.export_windows set hits=array_fill(clock_timestamp()-interval '60 seconds',array[20])
  where kind='pdf' and subject_id=(select id from example);
 set local role service_role;
 do $$ begin
-  if public.pdf_export_wait((select num from example)) is distinct from 0 then raise exception 'boundary'; end if;
+  if public.quote_pdf_wait((select token from example)) is distinct from 0 then raise exception 'boundary'; end if;
 end $$;
 reset role;
 select 'ok' as result;
