@@ -6,7 +6,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = pg_temp, extensions, public, pg_catalog;
 create temporary table test_results(line text);
 grant insert on test_results to anon, authenticated;
-select plan(138);
+select plan(139);
 
 -- 1 A대표(2단계 인증), 2 A관리자, 3 A직원, 4 A직원, 5 B대표, 6 A관리자, 7 개인 공간, 8 A신입
 create temporary table actors as
@@ -101,6 +101,8 @@ set local role authenticated;
 
 -- 기본 설정과 설정 권한
 select pg_temp.login_as(3);
+insert into test_results select is(public.my_leave('2027-06-01')->>'memberId',
+  (select mid::text from actors where sid=(auth.jwt()->>'session_id')::uuid),'본인의 회원 ID');
 insert into test_results select is(public.my_leave('2027-06-01')->'settings',
   '{"approvalRequired":true,"calcMode":"manual","smallestUnit":"hour","dailyHours":8}'::jsonb,'기본 설정');
 insert into test_results select throws_ok($q$select public.set_leave_settings('{}')$q$,'42501',null,

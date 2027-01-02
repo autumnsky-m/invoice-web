@@ -681,6 +681,7 @@ begin
   select * into saved from public.leave_members where member_id=me.id;
   balance:=private.leave_balance(me.id,on_day);
   return jsonb_build_object(
+    'memberId',me.id,
     'settings',private.leave_settings_json(private.leave_config()),
     'hireDate',saved.hire_date,'hireEnteredBy',saved.entered_by,'balance',balance,
     'requests',(select coalesce(jsonb_agg(jsonb_build_object(
