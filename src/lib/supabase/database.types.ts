@@ -173,6 +173,221 @@ export type Database = {
           },
         ]
       }
+      leave_grants: {
+        Row: {
+          applies_on: string
+          company_id: string
+          created_at: string
+          created_by: string | null
+          days: number
+          id: string
+          kind: string
+          member_id: string
+          memo: string
+        }
+        ComputedFields: never
+        Insert: {
+          applies_on: string
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          days: number
+          id?: string
+          kind: string
+          member_id: string
+          memo?: string
+        }
+        Update: {
+          applies_on?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          days?: number
+          id?: string
+          kind?: string
+          member_id?: string
+          memo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leave_grants_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_grants_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_grants_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leave_members: {
+        Row: {
+          company_id: string
+          entered_by: string
+          hire_date: string
+          member_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string
+          entered_by: string
+          hire_date: string
+          member_id: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          entered_by?: string
+          hire_date?: string
+          member_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leave_members_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_members_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leave_requests: {
+        Row: {
+          company_id: string
+          created_at: string
+          day_minutes: number
+          decided_at: string | null
+          decided_by: string | null
+          ends_on: string
+          half: string | null
+          id: string
+          member_id: string
+          minutes: number
+          reason: string
+          starts_at: string | null
+          starts_on: string
+          status: string
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string
+          created_at?: string
+          day_minutes: number
+          decided_at?: string | null
+          decided_by?: string | null
+          ends_on: string
+          half?: string | null
+          id: string
+          member_id: string
+          minutes: number
+          reason?: string
+          starts_at?: string | null
+          starts_on: string
+          status: string
+          unit: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          day_minutes?: number
+          decided_at?: string | null
+          decided_by?: string | null
+          ends_on?: string
+          half?: string | null
+          id?: string
+          member_id?: string
+          minutes?: number
+          reason?: string
+          starts_at?: string | null
+          starts_on?: string
+          status?: string
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leave_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_requests_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leave_settings: {
+        Row: {
+          approval_required: boolean
+          calc_mode: string
+          company_id: string
+          daily_hours: number
+          smallest_unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approval_required?: boolean
+          calc_mode?: string
+          company_id?: string
+          daily_hours?: number
+          smallest_unit?: string
+          updated_at?: string
+        }
+        Update: {
+          approval_required?: boolean
+          calc_mode?: string
+          company_id?: string
+          daily_hours?: number
+          smallest_unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leave_settings_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_events: {
         Row: {
           action: string
@@ -803,6 +1018,17 @@ export type Database = {
     }
     Functions: {
       account_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      add_leave_adjustment: {
+        Args: {
+          p_applies_on: string
+          p_days: number
+          p_id: string
+          p_member: string
+          p_memo: string
+        }
+        Returns: Json
+      }
+      cancel_leave: { Args: { p_id: string }; Returns: Json }
       change_quote_alias: {
         Args: { p_alias: string; p_expected: string; p_id: string }
         Returns: Json
@@ -829,10 +1055,16 @@ export type Database = {
         Returns: Json
       }
       customer_quote: { Args: { p_token: string }; Returns: Json }
+      decide_leave: {
+        Args: { p_approve: boolean; p_id: string }
+        Returns: Json
+      }
+      delete_company_holiday: { Args: { p_id: number }; Returns: Json }
       delete_event: {
         Args: { p_id: string; p_revision: number }
         Returns: Json
       }
+      delete_leave_adjustment: { Args: { p_id: string }; Returns: Json }
       duplicate_minutes: { Args: { p_id: string }; Returns: string }
       duplicate_quote: { Args: { p_source: string }; Returns: string }
       editor_minutes: { Args: { p_id: string }; Returns: Json }
@@ -845,6 +1077,7 @@ export type Database = {
         Args: { p_name: string; p_token: string }
         Returns: Json
       }
+      leave_admin: { Args: { p_on?: string }; Returns: Json }
       leave_closed_company: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -864,6 +1097,7 @@ export type Database = {
           server_now: string
         }[]
       }
+      list_leaves: { Args: { p_from: string; p_to: string }; Returns: Json }
       list_minutes_rows: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -918,6 +1152,7 @@ export type Database = {
       }
       minutes_export_wait: { Args: { p_format: string }; Returns: number }
       move_to_trash: { Args: { p_target: Json }; Returns: Json }
+      my_leave: { Args: { p_on?: string }; Returns: Json }
       my_membership: { Args: Record<PropertyKey, never>; Returns: Json }
       open_new_minutes: {
         Args: { p_body: string; p_exclude: string[] }
@@ -939,6 +1174,7 @@ export type Database = {
       purge_trash: { Args: { p_selection: Json }; Returns: Json }
       quote_pdf_wait: { Args: { p_token: string }; Returns: number }
       record_login: { Args: Record<PropertyKey, never>; Returns: undefined }
+      request_leave: { Args: { p_body: Json; p_id: string }; Returns: Json }
       restore_company: { Args: Record<PropertyKey, never>; Returns: string }
       restore_trash: { Args: { p_selection: Json }; Returns: Json }
       review_membership: {
@@ -946,6 +1182,10 @@ export type Database = {
         Returns: string
       }
       revoke_invite: { Args: Record<PropertyKey, never>; Returns: undefined }
+      save_company_holiday: {
+        Args: { p_day: string; p_name: string }
+        Returns: Json
+      }
       save_event: {
         Args: { p_body: Json; p_id: string; p_revision: number }
         Returns: Json
@@ -964,6 +1204,15 @@ export type Database = {
       }
       save_supplier: {
         Args: { p_fields: Json; p_images?: Json; p_revision: number }
+        Returns: Json
+      }
+      set_hire_date: {
+        Args: { p_date?: string; p_member: string }
+        Returns: Json
+      }
+      set_leave_settings: { Args: { p_body: Json }; Returns: Json }
+      set_leave_total: {
+        Args: { p_days: number; p_member: string; p_year: number }
         Returns: Json
       }
       set_minutes_task_status: {

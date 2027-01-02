@@ -326,7 +326,11 @@ insert into test_results select is((select coalesce(string_agg(proname,',' order
     'close_company','create_invite','create_workspace','invite_preview','invite_state','join_with_invite',
     'leave_closed_company','restore_company','revoke_invite',
     -- 일정: 136_schedule.sql에서 확인
-    'company_members','delete_event','list_schedule','save_event'])),
+    'company_members','delete_event','list_schedule','save_event',
+    -- 연차: 138_leave.sql에서 확인
+    'add_leave_adjustment','cancel_leave','decide_leave','delete_company_holiday','delete_leave_adjustment',
+    'leave_admin','list_leaves','my_leave','request_leave','save_company_holiday','set_hire_date',
+    'set_leave_settings','set_leave_total'])),
   '','모든 public 함수를 이 시험에서 확인');
 insert into test_results select is((select coalesce(string_agg(proname,',' order by proname),'') from pg_proc
   where pronamespace='private'::regnamespace and prosecdef and pg_get_userbyid(proowner)<>'app_tenant'
