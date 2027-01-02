@@ -7,6 +7,9 @@
 --   신청·처리: request_leave · cancel_leave · decide_leave(대표·관리자)
 --   읽기: my_leave(본인) · list_leaves(구성원 모두, 남의 사유 제외) · leave_admin(대표·관리자)
 --
+-- 탈퇴·삭제한 회원의 연차 기록은 이름과 함께 leave_archive로 옮겨 3년 보존한 뒤 지웁니다
+-- (근로기준법 제42조, 시행령 제22조 제1항 제6호의 휴가 서류).
+--
 -- 일수 계산은 근로기준법 제60조(시행 2027-01-01)를 따릅니다. 2027-06-10 시행본이 더한
 -- 시간 단위 분할 청구는 단위를 정할 시행령이 아직 없어 회사가 고른 가장 작은 단위로 처리합니다.
 
@@ -50,7 +53,6 @@ create index leave_grants_member on public.leave_grants(member_id,applies_on);
 create index leave_grants_company on public.leave_grants(company_id);
 create index leave_grants_created_by on public.leave_grants(created_by);
 
--- 회원을 영구 삭제하면 입사일·일수·신청도 함께 지웁니다. 퇴사자 기록의 보존은 아직 정하지 않았습니다.
 -- 사용 시간은 분 단위입니다. day_minutes는 신청할 때의 하루 근무시간이라,
 -- 설정을 바꿔도 지난 신청의 일수(minutes/day_minutes)는 그대로입니다.
 create table public.leave_requests (
@@ -79,6 +81,28 @@ create table public.leave_requests (
 create index leave_requests_member on public.leave_requests(member_id,starts_on);
 create index leave_requests_company on public.leave_requests(company_id,starts_on);
 create index leave_requests_decided_by on public.leave_requests(decided_by);
+
+-- 퇴사자의 기록. 회원 행이 지워져도 남도록 profiles를 참조하지 않습니다.
+create table public.leave_archive (
+  member_id uuid primary key,
+  company_id uuid not null default coalesce(private.current_company(),private.sole_company())
+    references public.companies,
+  name text not null,
+  hire_date date,
+  requests jsonb not null,
+  grants jsonb not null,
+  accruals jsonb not null default '[]',
+  left_at timestamptz not null default clock_timestamp(),
+  purge_at timestamptz not null default clock_timestamp()+interval '3 years'
+);
+create index leave_archive_company on public.leave_archive(company_id);
+alter table public.leave_archive enable row level security;
+revoke all on public.leave_archive from public,anon,authenticated,service_role;
+grant select,insert,delete on public.leave_archive to app_tenant;
+create policy tenant_functions on public.leave_archive for all to app_tenant using (true) with check (true);
+create policy company_wall on public.leave_archive as restrictive for all to authenticated,app_tenant
+  using (company_id=(select private.current_company()))
+  with check (company_id=(select private.current_company()));
 
 alter table public.leave_settings enable row level security;
 alter table public.leave_members enable row level security;
@@ -589,6 +613,8 @@ begin
   -- 신청과 같은 잠금 순서(회원 → 신청 행)입니다.
   perform pg_advisory_xact_lock(hashtextextended(applicant::text,138));
   select * into target from public.leave_requests where id=p_id for update;
+  -- 기다리는 동안 신청자가 퇴사해 기록이 옮겨졌을 수 있습니다.
+  if target.id is null then return '{"ok":false,"reason":"not_found"}'; end if;
   if target.status<>'pending' then
     if target.status=(case when p_approve then 'confirmed' else 'rejected' end) then
       return '{"ok":true}';
@@ -668,7 +694,7 @@ begin
         and r.starts_on>=coalesce((balance->>'startsOn')::date,on_day)));
 end $$;
 
--- 대표·관리자의 설정, 직원별 현황, 승인 대기, 회사 휴일
+-- 대표·관리자의 설정, 직원별 현황, 승인 대기, 회사 휴일, 퇴사자 기록
 create function private.leave_admin(p_on date) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare
@@ -707,8 +733,70 @@ begin
       where r.status='pending'),
     'holidays',(select coalesce(jsonb_agg(jsonb_build_object('id',h.id,'day',h.day,'name',h.name)
         order by h.day,h.name),'[]'::jsonb)
-      from public.holidays h where h.company_id=me.company_id));
+      from public.holidays h where h.company_id=me.company_id),
+    'former',(select coalesce(jsonb_agg(jsonb_build_object(
+        'id',a.member_id,'name',a.name,'hireDate',a.hire_date,
+        'leftOn',(a.left_at at time zone 'Asia/Seoul')::date,
+        'purgeOn',(a.purge_at at time zone 'Asia/Seoul')::date,
+        'requests',a.requests,'grants',a.grants,'accruals',a.accruals)
+        order by a.left_at desc,a.name,a.member_id),'[]'::jsonb)
+      from public.leave_archive a));
 end $$;
+
+-- 퇴사자 기록 옮기기
+
+-- 탈퇴 처리는 이름을 바로 비우므로 그 전에 옮깁니다. 회원을 바꾸는 함수(app_tenant, 예약 작업)의
+-- 권한으로 실행됩니다.
+create function private.archive_leave() returns trigger
+language plpgsql set search_path='' as $$
+declare
+  hire date;
+  today date:=(statement_timestamp() at time zone 'Asia/Seoul')::date;
+begin
+  -- 진행 중인 승인·취소·조정 삭제가 끝나기를 기다린 뒤 그 결과를 옮깁니다.
+  perform 1 from public.leave_requests where member_id=old.id for update;
+  perform 1 from public.leave_grants where member_id=old.id for update;
+  select hire_date into hire from public.leave_members where member_id=old.id;
+  if hire is not null
+    or exists(select from public.leave_grants where member_id=old.id)
+    or exists(select from public.leave_requests where member_id=old.id) then
+    insert into public.leave_archive(member_id,company_id,name,hire_date,requests,grants,accruals)
+    select old.id,old.company_id,coalesce(old.display_name,old.signup_name,'이름 없음'),
+      hire,
+      (select coalesce(jsonb_agg(jsonb_build_object('unit',r.unit,'startsOn',r.starts_on,
+          'endsOn',r.ends_on,'half',r.half,'startsAt',to_char(r.starts_at,'HH24:MI'),
+          'minutes',r.minutes,'dayMinutes',r.day_minutes,'reason',r.reason,'status',r.status,
+          'decidedAt',r.decided_at,'createdAt',r.created_at)
+          order by r.starts_on,r.created_at,r.id),'[]'::jsonb)
+        from public.leave_requests r where r.member_id=old.id),
+      (select coalesce(jsonb_agg(jsonb_build_object('kind',g.kind,'appliesOn',g.applies_on,
+          'days',g.days,'memo',g.memo) order by g.applies_on,g.created_at,g.id),'[]'::jsonb)
+        from public.leave_grants g where g.member_id=old.id),
+      -- 입사일 기준은 부여 일수를 저장하지 않으므로 기간별 법정 일수를 함께 남깁니다.
+      (select coalesce(jsonb_agg(jsonb_build_object('startsOn',p.starts,'endsOn',p.ends-1,
+          'days',private.leave_legal_days(hire,least(today,p.ends-1))) order by p.starts),'[]'::jsonb)
+        from generate_series(0,(today-hire)/365) n
+        cross join lateral (select private.leave_anniversary(hire,12*n) as starts,
+          private.leave_anniversary(hire,12*(n+1)) as ends) p
+        where p.starts<=today and exists(select from public.leave_settings s
+          where s.company_id=old.company_id and s.calc_mode='hire_date'));
+    delete from public.leave_requests where member_id=old.id;
+    delete from public.leave_grants where member_id=old.id;
+    delete from public.leave_members where member_id=old.id;
+  end if;
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end $$;
+revoke all on function private.archive_leave() from public,anon,authenticated,service_role;
+create trigger leave_archive_withdraw before update of status on public.profiles
+  for each row when (old.status<>'withdrawn' and new.status='withdrawn')
+  execute function private.archive_leave();
+create trigger leave_archive_delete before delete on public.profiles
+  for each row execute function private.archive_leave();
+
+-- 보존 기한이 지난 기록은 매일(한국 시간 03:30) 지웁니다.
+select cron.schedule('invoice-leave-archive-expiry','30 18 * * *',
+  'delete from public.leave_archive where purge_at<=clock_timestamp()');
 
 create function public.set_leave_settings(p_body jsonb) returns jsonb
 language sql security invoker set search_path='' as $$ select private.set_leave_settings(p_body) $$;
@@ -828,6 +916,8 @@ begin
     delete from public.leave_grants where company_id=space;
     delete from public.leave_members where company_id=space;
     delete from public.leave_settings where company_id=space;
+    -- 공간을 삭제하면 퇴사자의 보존 기록도 함께 지웁니다.
+    delete from public.leave_archive where company_id=space;
     delete from private.document_number_counters where company_id=space;
     delete from private.transfers where company_id=space;
     delete from private.invites where company_id=space;

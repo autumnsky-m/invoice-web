@@ -19,6 +19,22 @@ export const calcModeLabels: Record<CalcMode, string> = {
   hire_date: "입사일 기준 자동 계산",
 }
 
+export const unitLabels: Record<LeaveUnit, string> = {
+  day: "종일",
+  half: "반차",
+  quarter: "반반차",
+  hour: "시간",
+}
+
+export const halfLabels = { am: "오전", pm: "오후" }
+
+export const statusLabels = {
+  pending: "승인 대기",
+  confirmed: "확정",
+  rejected: "반려",
+  cancelled: "취소",
+}
+
 // 고른 단위까지 나눠 쓸 수 있습니다.
 export const smallestUnitLabels: Record<LeaveUnit, string> = {
   day: "1일 단위만",

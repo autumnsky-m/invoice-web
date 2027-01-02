@@ -36,7 +36,7 @@ export function WithdrawalSection({
         <p className="mt-1.5 text-sm leading-6 break-keep text-muted-foreground">
           {owner
             ? "대표 관리자는 관리 책임을 넘긴 뒤 탈퇴합니다. 회사를 닫으려면 관리자 페이지의 [권한 관리]에서 삭제해 주세요."
-            : "프로필과 로그인 정보가 삭제됩니다. 회사 문서와 공유 링크는 유지됩니다."}
+            : "프로필과 로그인 정보가 삭제됩니다. 회사 문서와 공유 링크는 유지되고, 연차 기록은 이름과 함께 3년 보존합니다."}
         </p>
       </div>
       <Button

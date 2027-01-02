@@ -6,7 +6,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = pg_temp, extensions, public, pg_catalog;
 create temporary table test_results(line text);
 grant insert on test_results to anon, authenticated;
-select plan(123);
+select plan(138);
 
 -- 1 A대표(2단계 인증), 2 A관리자, 3 A직원, 4 A직원, 5 B대표, 6 A관리자, 7 개인 공간, 8 A신입
 create temporary table actors as
@@ -67,7 +67,10 @@ $$;
 create function pg_temp.row_of(member uuid,on_day date default '2027-06-01') returns jsonb language sql as $$
   select m from jsonb_array_elements(public.leave_admin(on_day)->'members') m where m->>'id'=member::text
 $$;
-grant execute on function pg_temp.login_as(integer,text),pg_temp.member(integer),
+create function pg_temp.former(member uuid) returns jsonb language sql as $$
+  select f from jsonb_array_elements(public.leave_admin('2027-06-01')->'former') f where f->>'id'=member::text
+$$;
+grant execute on function pg_temp.former(uuid),pg_temp.login_as(integer,text),pg_temp.member(integer),
   pg_temp.body(text,text,text,jsonb),pg_temp.req(uuid,jsonb),pg_temp.res(jsonb),
   pg_temp.bal(text,date),pg_temp.row_of(uuid,date) to authenticated;
 
@@ -399,6 +402,67 @@ insert into test_results select throws_ok($q$select public.my_leave()$q$,'42501'
 insert into test_results select throws_ok(format('select public.request_leave(%L,%L)',gen_random_uuid(),
   pg_temp.body('day','2027-08-02')),'42501',null,'개인 공간은 신청 불가');
 
+-- 퇴사자 기록 보존: 대표의 삭제(이용 중지 → remove)
+reset role;
+update public.profiles set status='suspended' where id=pg_temp.member(4);
+set local role authenticated;
+select pg_temp.login_as(1);
+insert into test_results select is(public.member_change('remove',pg_temp.member(4)),'ok','대표가 회원 삭제');
+insert into test_results select ok(x->>'name'='검토4' and x->>'hireDate'='2025-05-05'
+  and jsonb_array_length(x->'requests')>0 and jsonb_array_length(x->'grants')>0,'이름과 기록을 보존')
+  from (select pg_temp.former(pg_temp.member(4)) x) y;
+insert into test_results select ok((x->>'purgeOn')::date=((x->>'leftOn')::date+interval '3 years')::date,
+  '3년 뒤 삭제 예정') from (select pg_temp.former(pg_temp.member(4)) x) y;
+insert into test_results select is(pg_temp.row_of(pg_temp.member(4)),null,'직원 목록에서는 빠짐');
+insert into test_results select ok(pg_temp.former(pg_temp.member(4))->'accruals'->0
+  @> '{"startsOn":"2025-05-05","days":11}','입사일 기준의 지난 부여 일수도 보존');
+-- 본인 탈퇴
+reset role;
+insert into private.rechecks(session_id,member_id,confirmed_at)
+  select sid,mid,clock_timestamp() from actors where n=3;
+set local role authenticated;
+select pg_temp.login_as(3);
+insert into test_results select is(public.member_change('withdraw',pg_temp.member(3)),'ok','본인 탈퇴');
+select pg_temp.login_as(1);
+insert into test_results select is(pg_temp.former(pg_temp.member(3))->>'name','검토3','탈퇴한 본인의 기록 보존');
+insert into test_results select is((select count(*) from jsonb_array_elements(
+  public.list_leaves('2027-01-01','2027-12-31')) x where x->>'memberId'=pg_temp.member(3)::text),0::bigint,
+  '휴가 목록에서는 빠짐');
+insert into test_results select throws_ok($q$select * from public.leave_archive$q$,'42501',null,
+  '보존 표를 직접 읽을 수 없음');
+select pg_temp.login_as(5);
+insert into test_results select is(jsonb_array_length(public.leave_admin('2027-06-01')->'former'),0,
+  '다른 공간의 퇴사자 기록은 안 보임');
+-- 남은 행의 삭제와 직접 삭제
+reset role;
+delete from public.profiles where id=pg_temp.member(3);
+delete from public.profiles where id=pg_temp.member(8);
+insert into test_results select is((select count(*) from public.leave_archive
+  where member_id in (pg_temp.member(3),pg_temp.member(8))),2::bigint,'회원 행을 지워도 한 번씩 보존');
+insert into test_results select ok(
+  not exists(select from public.leave_requests where member_id in (pg_temp.member(3),pg_temp.member(4),
+    pg_temp.member(8)))
+  and not exists(select from public.leave_members where member_id in (pg_temp.member(4),pg_temp.member(8))),
+  '옮긴 기록은 원래 표에서 지움');
+-- 3년이 지난 기록
+update public.leave_archive set purge_at=clock_timestamp() where member_id=pg_temp.member(8);
+do $$ begin
+  execute (select command from cron.job where jobname='invoice-leave-archive-expiry');
+end $$;
+insert into test_results select is((select string_agg(name,',' order by name) from public.leave_archive),
+  '검토3,검토4','기한이 지난 기록만 삭제');
+-- 삭제 예정 회사에서 본인이 나가는 경로
+update public.companies set closed_at=clock_timestamp(),purge_at=clock_timestamp()+interval '720 hours'
+  where id=(select a from ids);
+set local role authenticated;
+select pg_temp.login_as(2);
+insert into test_results select is(public.leave_closed_company(),'ok','닫힌 회사에서 탈퇴');
+reset role;
+insert into test_results select is((select name from public.leave_archive
+  where member_id=pg_temp.member(2)),'검토2','닫힌 회사에서 나가도 보존');
+insert into public.leave_archive(member_id,company_id,name,requests,grants)
+  select gen_random_uuid(),b,'검토-B퇴사','[]','[]' from ids;
+
 -- 공간 영구 삭제
 reset role;
 update public.companies set closed_at=clock_timestamp()-interval '31 days',
@@ -407,6 +471,8 @@ select private.purge_companies();
 insert into test_results select ok(
   not exists(select from public.leave_settings where company_id=ids.b)
   and not exists(select from public.leave_grants where company_id=ids.b)
+  and not exists(select from public.leave_archive where company_id=ids.b)
+  and exists(select from public.leave_archive where company_id=ids.a)
   and exists(select from public.leave_requests where company_id=ids.a),'삭제한 공간의 연차만 지움') from ids;
 
 insert into test_results select * from finish();

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { EmployeesSection } from "@/components/sections/leave-admin/employees-section"
+import { FormerSection } from "@/components/sections/leave-admin/former-section"
 import { HolidaysSection } from "@/components/sections/leave-admin/holidays-section"
 import { LeaveSettingsSection } from "@/components/sections/leave-admin/settings-section"
 import { koreaDate } from "@/lib/format"
@@ -35,6 +36,7 @@ export default async function LeavePage({
           today={today}
         />
         <HolidaysSection holidays={data.holidays} />
+        <FormerSection former={data.former} />
       </div>
     </AdminWorkspace>
   )

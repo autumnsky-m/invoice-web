@@ -173,6 +173,51 @@ export type Database = {
           },
         ]
       }
+      leave_archive: {
+        Row: {
+          accruals: NonNullable<Json>
+          company_id: string
+          grants: NonNullable<Json>
+          hire_date: string | null
+          left_at: string
+          member_id: string
+          name: string
+          purge_at: string
+          requests: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          accruals?: NonNullable<Json>
+          company_id?: string
+          grants: NonNullable<Json>
+          hire_date?: string | null
+          left_at?: string
+          member_id: string
+          name: string
+          purge_at?: string
+          requests: NonNullable<Json>
+        }
+        Update: {
+          accruals?: NonNullable<Json>
+          company_id?: string
+          grants?: NonNullable<Json>
+          hire_date?: string | null
+          left_at?: string
+          member_id?: string
+          name?: string
+          purge_at?: string
+          requests?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leave_archive_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leave_grants: {
         Row: {
           applies_on: string

@@ -1,6 +1,10 @@
--- 20270102122119_leave.sql을 되돌립니다. 연차 설정·입사일·일수·신청 기록은 지워지고,
--- 등록한 회사 휴일은 holidays 표에 남습니다.
+-- 20270102122119_leave.sql을 되돌립니다. 연차 설정·입사일·일수·신청과 퇴사자 보존 기록까지
+-- 지워지므로, 실제 자료가 있으면 먼저 백업합니다. 등록한 회사 휴일은 holidays 표에 남습니다.
 begin;
+select cron.unschedule('invoice-leave-archive-expiry');
+drop trigger leave_archive_withdraw on public.profiles;
+drop trigger leave_archive_delete on public.profiles;
+drop function private.archive_leave();
 drop function public.set_leave_settings(jsonb), public.save_company_holiday(date,text),
   public.delete_company_holiday(bigint), public.set_hire_date(uuid,date),
   public.set_leave_total(uuid,integer,numeric),
@@ -58,6 +62,7 @@ begin
   end loop;
 end $$;
 
-drop table public.leave_requests, public.leave_grants, public.leave_members, public.leave_settings;
+drop table public.leave_archive, public.leave_requests, public.leave_grants, public.leave_members,
+  public.leave_settings;
 notify pgrst, 'reload schema';
 commit;
