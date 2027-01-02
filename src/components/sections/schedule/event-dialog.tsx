@@ -30,6 +30,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useNotifications } from "@/components/providers/notification-provider"
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard"
 import { actionFallback } from "@/lib/action-fallback"
 import { deleteEvent, saveEvent } from "@/lib/schedule-store/actions"
@@ -117,6 +118,7 @@ export function EventDialog({
   day,
   initial,
   latest,
+  preset,
   members,
   onClose,
 }: {
@@ -126,11 +128,13 @@ export function EventDialog({
   initial: ScheduleEvent | null
   /** 화면이 가장 최근에 읽은 같은 일정 */
   latest: ScheduleEvent | undefined
+  preset?: Pick<EventValues, "kind" | "title" | "place">
   members: ScheduleMember[]
   onClose: () => void
 }) {
   // 15초마다 다시 읽어도 저장 기준 버전은 창을 연 때의 것을 씁니다.
   // 그래야 남이 고친 내용을 모르고 덮어쓰지 않습니다.
+  const notifications = useNotifications()
   const [base, setBase] = useState(initial)
   const [failure, setFailure] = useState<Failure>()
   const [confirming, setConfirming] = useState(false)
@@ -138,7 +142,7 @@ export function EventDialog({
   const formId = useId()
   const form = useForm<EventValues>({
     resolver: zodResolver(eventSchema),
-    defaultValues: toValues(base, day),
+    defaultValues: { ...toValues(base, day), ...preset },
   })
   const dirty = form.formState.isDirty
   useUnsavedGuard(dirty)
@@ -163,6 +167,7 @@ export function EventDialog({
     startTransition(async () => {
       const result = await work().catch(actionFallback(failed))
       if (!result.ok) return setFailure(result.reason)
+      notifications?.refresh()
       toast.success(done)
       onClose()
     })
@@ -292,7 +297,11 @@ export function EventDialog({
           ) : (
             <form
               id={formId}
-              onSubmit={submit}
+              onSubmit={(event) => {
+                // 견적 폼 안에서 연 팝업의 제출이 견적 저장으로 이어지지 않게 한다.
+                event.stopPropagation()
+                void submit(event)
+              }}
               noValidate
               className="grid grid-cols-1 gap-3 sm:gap-4 [&_[data-slot=field-label]]:text-[13px] [&_[data-slot=field-label]]:font-semibold"
             >

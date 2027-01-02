@@ -15,6 +15,7 @@ import { useCopyDocumentLink } from "@/hooks/use-copy-document-link"
 
 import { QuoteLogo } from "@/components/common/quote-logo"
 import { StatusBadge } from "@/components/common/status-badge"
+import { NotificationBell } from "@/components/layout/notification-bell"
 import { MobileMenuButton } from "@/components/layout/operator-page-header"
 import { Button, buttonVariants } from "@/components/ui/button"
 import type { QuoteFormat } from "@/lib/quote/download"
@@ -107,7 +108,7 @@ export function EditorHeader({
 
   return (
     <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b bg-card px-4 py-3 md:min-h-18 md:px-7">
-      <div className="flex min-w-0 items-center gap-3 md:gap-4">
+      <div className="flex min-w-0 items-center gap-3 max-sm:w-full md:gap-4">
         <MobileMenuButton />
         {logo && (
           <>
@@ -129,6 +130,9 @@ export function EditorHeader({
           >
             {pending ? "처리 중…" : isDirty && "저장하지 않은 변경 있음"}
           </span>
+        </div>
+        <div className="ml-auto">
+          <NotificationBell />
         </div>
       </div>
       <div className="ml-auto empty:hidden">

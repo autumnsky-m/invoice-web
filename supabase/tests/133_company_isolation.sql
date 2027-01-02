@@ -325,6 +325,8 @@ insert into test_results select is((select coalesce(string_agg(proname,',' order
     -- 가입·초대·공간 삭제: 134_workspaces.sql에서 확인
     'close_company','create_invite','create_workspace','invite_preview','invite_state','join_with_invite',
     'leave_closed_company','restore_company','revoke_invite',
+    -- 알림: 140_notifications.sql에서 확인
+    'my_notifications','see_notifications',
     -- 일정: 136_schedule.sql에서 확인
     'company_members','delete_event','list_schedule','save_event',
     -- 연차: 138_leave.sql에서 확인

@@ -8,6 +8,7 @@ import {
 } from "react-hook-form"
 
 import { NumberInput } from "@/components/common/number-input"
+import { AddToSchedule } from "./add-to-schedule"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -199,13 +200,14 @@ export function OverviewFields({
     "@container grid items-start gap-3 @sm:grid-cols-2 @min-[66rem]:gap-x-[18px]"
   return (
     <>
-      <div className="mb-1 flex items-center justify-between">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
         <h2 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
           <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-primary">
             <CalendarDays className="size-4.5" aria-hidden />
           </span>
           행사 개요
         </h2>
+        <AddToSchedule />
         <span className="text-xs text-muted-foreground">
           <span className="font-semibold text-primary">*</span> 필수 입력
         </span>

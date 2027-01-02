@@ -2,11 +2,9 @@
 
 import {
   Building2,
-  CalendarDays,
   CalendarRange,
   ChevronLeft,
   ChevronRight,
-  List,
   Plus,
   RefreshCw,
 } from "lucide-react"
@@ -17,7 +15,6 @@ import useLocalStorageState from "use-local-storage-state"
 
 import { OperatorPageHeader } from "@/components/layout/operator-page-header"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useOnline } from "@/hooks/use-online"
 import { useRefreshOnReturn } from "@/hooks/use-refresh-on-return"
 import { formatDate } from "@/lib/format"
@@ -43,42 +40,9 @@ import { EventDialog } from "./event-dialog"
 import { EventItem } from "./event-item"
 import { LeaveRows } from "./leave-rows"
 import { MonthGrid } from "./month-grid"
+import { Toggle, useScheduleScope } from "./schedule-toggle"
 
 type Target = { id: string; day: string; initial: ScheduleEvent | null }
-
-function Toggle<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: T
-  options: [T, string][]
-  onChange: (value: T) => void
-}) {
-  return (
-    <ToggleGroup
-      aria-label={label}
-      spacing={1}
-      className="flex-1 rounded-xl border bg-muted/80 p-0.5 @2xl:flex-none"
-      value={[value]}
-      onValueChange={([next]) => next && onChange(next as T)}
-    >
-      {options.map(([key, name]) => (
-        <ToggleGroupItem
-          key={key}
-          value={key}
-          className="h-8 flex-1 cursor-pointer gap-1.5 px-2 text-[13px] text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:shadow-sm @sm:px-3 @sm:text-sm"
-        >
-          {key === "month" && <CalendarDays aria-hidden />}
-          {key === "list" && <List aria-hidden />}
-          {name}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  )
-}
 
 function HolidayNames({ holidays }: { holidays: Holiday[] }) {
   return holidays.map((holiday) => (
@@ -219,6 +183,7 @@ function EventList({
 }
 
 export function ScheduleView({
+  initialDay,
   month,
   today,
   checkedAt,
@@ -229,6 +194,7 @@ export function ScheduleView({
   leaves,
   notice,
 }: ScheduleData & {
+  initialDay?: string
   month: string
   today: string
   /** 지금 내용을 새로 읽지 못할 때의 안내 */
@@ -236,16 +202,18 @@ export function ScheduleView({
 }) {
   const router = useRouter()
   const [syncing, startSync] = useTransition()
-  const [view, setView] = useLocalStorageState<"month" | "list">(
+  const [savedView, setView] = useLocalStorageState<"month" | "list">(
     "schedule-view",
     { defaultValue: "month" }
   )
-  const [scope, setScope] = useLocalStorageState<"all" | "mine">(
-    "schedule-scope",
-    { defaultValue: "all" }
-  )
+  // 홈·알림에서 고른 날짜는 월간에서 연다. 보기 설정은 직접 전환할 때만 바꾼다.
+  const [showDay, setShowDay] = useState(!!initialDay)
+  const view = showDay ? "month" : savedView
+  const { scope, scopeToggle, shown } = useScheduleScope(events)
   // 앞뒤 달의 날짜도 고를 수 있어, 어느 달 화면에서 골랐는지 함께 둡니다.
-  const [picked, setPicked] = useState<{ month: string; day: string }>()
+  const [picked, setPicked] = useState<
+    { month: string; day: string } | undefined
+  >(initialDay ? { month, day: initialDay } : undefined)
   const [target, setTarget] = useState<Target>()
   const online = useOnline()
   // 입력 창이 열려 있으면 다시 읽지 않습니다. 읽지 못해 화면이 바뀌면 입력이 사라집니다.
@@ -260,7 +228,6 @@ export function ScheduleView({
       : today.startsWith(month)
         ? today
         : `${month}-01`
-  const shown = scope === "mine" ? events.filter((event) => event.mine) : events
   const dayEvents = eventsOn(shown, selected)
   const inMonth = eventsInMonth(shown, month)
   const dayHolidays = holidays.filter(({ day }) => day === selected)
@@ -372,17 +339,12 @@ export function ScheduleView({
                 ["month", "월간"],
                 ["list", "목록"],
               ]}
-              onChange={setView}
+              onChange={(value: "month" | "list") => {
+                setShowDay(false)
+                setView(value)
+              }}
             />
-            <Toggle
-              label="보는 범위"
-              value={scope}
-              options={[
-                ["all", "전체"],
-                ["mine", "내 일정"],
-              ]}
-              onChange={setScope}
-            />
+            {scopeToggle}
           </div>
         </div>
         <div className="flex justify-end lg:hidden">{status}</div>

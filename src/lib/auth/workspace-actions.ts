@@ -48,7 +48,7 @@ export async function createWorkspace(
   })
   if (error) return failed
   revalidatePath("/", "layout")
-  redirect("/quotes")
+  redirect("/home")
 }
 
 export async function joinWithInvite(link: string, name: string) {
@@ -84,7 +84,7 @@ export async function restoreSpace() {
   const { data, error } = await client.rpc("restore_company")
   if (error || data !== "ok") return false
   revalidatePath("/", "layout")
-  redirect("/quotes")
+  redirect("/home")
 }
 
 export async function createInvite() {

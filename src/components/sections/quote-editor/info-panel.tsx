@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils"
 import type { SupplierImages } from "@/lib/supplier-images"
 import type { Supplier } from "@/lib/validations/quote"
 
+import { AddToSchedule } from "./add-to-schedule"
 import { SupplierIdentity } from "./document-number"
 import { OverviewFields, OverviewFooter, overviewLabels } from "./overview-card"
 import { QuoteAliasInput } from "./quote-alias-input"
@@ -52,18 +53,20 @@ function useEditorClose(onClose: () => void) {
 }
 
 function SummaryHeader({
+  action,
   title,
   icon: Icon,
   onEdit,
   editRef,
 }: {
+  action?: React.ReactNode
   title: string
   icon: LucideIcon
   onEdit?: () => void
   editRef: React.Ref<HTMLButtonElement>
 }) {
   return (
-    <div className="mb-1 flex items-start justify-between gap-2">
+    <div className="mb-1 flex flex-wrap items-center gap-2">
       <h2 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
         <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-primary">
           <Icon className="size-4.5" aria-hidden />
@@ -71,19 +74,22 @@ function SummaryHeader({
         {title}
       </h2>
 
-      {onEdit && (
-        <Button
-          ref={editRef}
-          type="button"
-          variant="outline"
-          className="w-[4.25rem] shrink-0 text-accent-foreground hover:bg-accent hover:text-accent-foreground"
-          aria-label={`${title} 수정`}
-          onClick={onEdit}
-        >
-          <Pencil className="size-3.5" aria-hidden />
-          수정
-        </Button>
-      )}
+      <div className="ml-auto flex items-center gap-1">
+        {action}
+        {onEdit && (
+          <Button
+            ref={editRef}
+            type="button"
+            variant="outline"
+            className="w-[4.25rem] shrink-0 text-accent-foreground hover:bg-accent hover:text-accent-foreground"
+            aria-label={`${title} 수정`}
+            onClick={onEdit}
+          >
+            <Pencil className="size-3.5" aria-hidden />
+            수정
+          </Button>
+        )}
+      </div>
     </div>
   )
 }
@@ -416,6 +422,7 @@ export function InfoPanel({
             <>
               <SummaryHeader
                 title="행사 개요"
+                action={<AddToSchedule />}
                 icon={CalendarDays}
                 editRef={overview.editRef}
                 onEdit={disabled ? undefined : overviewEdit.setTrue}

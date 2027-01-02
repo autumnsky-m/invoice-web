@@ -23,6 +23,8 @@ export const config = {
     "/login",
     "/invite/:path*",
     "/account/:path*",
+    "/home",
+    "/api/notifications",
     "/quotes/:path*",
     "/minutes/:path*",
     "/schedule/:path*",

@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Check,
   FolderClosed,
+  House,
   LogOut,
   Settings,
   Sparkles,
@@ -19,6 +20,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState } from "react"
 
+import { PendingLeaveBadge } from "@/components/layout/notification-bell"
 import { LinkPending } from "@/components/common/link-pending"
 import { LogoMark } from "@/components/common/logo"
 import { MemberAvatar } from "@/components/common/member-avatar"
@@ -163,6 +165,12 @@ export function AppSidebar({
   const toggleLabel = open ? "사이드바 접기" : "사이드바 펼치기"
   const items = [
     {
+      label: "홈",
+      icon: House,
+      active: isActivePath(pathname, "/home"),
+      render: <Link href="/home" onNavigate={guardNavigation} />,
+    },
+    {
       label: "프로젝트",
       icon: FolderClosed,
       active: isActivePath(pathname, "/quotes"),
@@ -258,6 +266,7 @@ export function AppSidebar({
                   <span className="group-data-[collapsible=icon]:sr-only">
                     {label}
                   </span>
+                  {label === "연차" && <PendingLeaveBadge />}
                   <LinkPending className="ml-auto group-data-[collapsible=icon]:hidden" />
                 </SidebarMenuButton>
               </SidebarMenuItem>

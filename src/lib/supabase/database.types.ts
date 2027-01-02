@@ -660,6 +660,7 @@ export type Database = {
           created_at: string
           display_name: string | null
           id: string
+          notifications_seen_at: string | null
           photo_id: string | null
           purge_at: string | null
           rejected_at: string | null
@@ -678,6 +679,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id?: string
+          notifications_seen_at?: string | null
           photo_id?: string | null
           purge_at?: string | null
           rejected_at?: string | null
@@ -695,6 +697,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id?: string
+          notifications_seen_at?: string | null
           photo_id?: string | null
           purge_at?: string | null
           rejected_at?: string | null
@@ -1199,6 +1202,7 @@ export type Database = {
       minutes_export_wait: { Args: { p_format: string }; Returns: number }
       move_to_trash: { Args: { p_target: Json }; Returns: Json }
       my_leave: { Args: { p_on?: string }; Returns: Json }
+      my_notifications: { Args: never; Returns: Json }
       my_membership: { Args: Record<PropertyKey, never>; Returns: Json }
       open_new_minutes: {
         Args: { p_body: string; p_exclude: string[] }
@@ -1251,6 +1255,10 @@ export type Database = {
       save_supplier: {
         Args: { p_fields: Json; p_images?: Json; p_revision: number }
         Returns: Json
+      }
+      see_notifications: {
+        Args: { p_member: string; p_until: string }
+        Returns: boolean
       }
       set_hire_date: {
         Args: { p_date?: string; p_member: string }

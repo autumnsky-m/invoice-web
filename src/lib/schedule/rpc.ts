@@ -8,6 +8,8 @@ import type { ScheduleData } from "./types"
 
 const member = z.object({ id: z.guid(), name: z.string() })
 
+export const scheduleMembers = z.array(member)
+
 const schedule = z.object({
   events: z.array(
     z.object({
@@ -42,7 +44,7 @@ export function toScheduleData(
 ): ScheduleData {
   return {
     ...schedule.parse(list),
-    members: z.array(member).parse(members),
+    members: scheduleMembers.parse(members),
     leaves: teamLeavesSchema.parse(leaves),
     space,
     checkedAt: now.toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul" }),

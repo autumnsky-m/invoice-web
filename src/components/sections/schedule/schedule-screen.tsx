@@ -1,7 +1,9 @@
 "use client"
 
+import { useSearchParams } from "next/navigation"
 import { useState } from "react"
 
+import { monthDays } from "@/lib/schedule/month"
 import type { ScheduleData } from "@/lib/schedule/types"
 
 import { ScheduleView } from "./schedule-view"
@@ -27,12 +29,19 @@ export function ScheduleScreen({
   /** 이 달의 내용을 한 번도 읽지 못했을 때의 화면 */
   fallback: React.ReactNode
 }) {
+  const day = useSearchParams().get("day")
+  const initialDay =
+    day?.startsWith(month + "-") && monthDays(month).includes(day)
+      ? day
+      : undefined
   const [kept, setKept] = useState(data && { month, data })
   if (data && data !== kept?.data) setKept({ month, data })
   const shown = data ?? (kept?.month === month ? kept.data : null)
   if (!shown) return fallback
   return (
     <ScheduleView
+      key={initialDay}
+      initialDay={initialDay}
       month={month}
       today={today}
       notice={data ? null : notice}
