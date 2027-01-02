@@ -79,6 +79,8 @@ function HireDate({ mine }: { mine: MyLeave }) {
 function Balance({ mine }: { mine: MyLeave }) {
   const { balance, settings } = mine
   const show = (days: number) => formatDays(days, settings.dailyHours)
+  // 승인이 없는 회사는 이 기간에 대기 일수가 남아 있을 때만 보입니다.
+  const waiting = settings.approvalRequired || !!balance?.pending
   return (
     <section className={cn(card, "grid gap-3")}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -90,15 +92,18 @@ function Balance({ mine }: { mine: MyLeave }) {
         )}
       </div>
       {balance ? (
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {(
-            [
-              ["남음", balance.remaining],
-              ["부여", balance.granted],
-              ["사용", balance.used],
-              ["승인 대기", balance.pending],
-            ] as const
-          ).map(([label, value], index) => (
+        <dl
+          className={cn(
+            "grid gap-2",
+            waiting ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
+          )}
+        >
+          {[
+            ["남음", balance.remaining] as const,
+            ["부여", balance.granted] as const,
+            ["사용", balance.used] as const,
+            ...(waiting ? [["승인 대기", balance.pending] as const] : []),
+          ].map(([label, value], index) => (
             <div
               key={label}
               className={cn(

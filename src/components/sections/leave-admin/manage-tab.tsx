@@ -19,12 +19,14 @@ export function ManageTab({
 }) {
   return (
     <div className="grid gap-4">
-      <PendingSection
-        pending={data.pending}
-        activeIds={data.members.map((member) => member.id)}
-        viewerId={viewerId}
-        isOwner={isOwner}
-      />
+      {(data.settings.approvalRequired || data.pending.length > 0) && (
+        <PendingSection
+          pending={data.pending}
+          activeIds={data.members.map((member) => member.id)}
+          viewerId={viewerId}
+          isOwner={isOwner}
+        />
+      )}
       <EmployeesSection
         members={data.members}
         settings={data.settings}

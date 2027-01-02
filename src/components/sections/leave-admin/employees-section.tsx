@@ -67,6 +67,11 @@ export function EmployeesSection({
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const open = members.find((member) => member.id === openId)
+  // 승인이 없는 회사는 이 기간에 대기 일수가 남은 직원이 있을 때만 대기 열을 둡니다.
+  const waiting =
+    settings.approvalRequired ||
+    members.some((member) => !!member.balance?.pending)
+  const shownColumns = columns.filter(([, key]) => waiting || key !== "pending")
   return (
     <section className="rounded-2xl border bg-card p-4 shadow-xs sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -101,8 +106,13 @@ export function EmployeesSection({
                   : "입사일 없음"}
               </span>
             </p>
-            <dl className="col-span-2 row-start-2 grid grid-cols-4 gap-2 text-center md:col-span-1 md:row-start-auto">
-              {columns.map(([label, key]) => (
+            <dl
+              className={cn(
+                "col-span-2 row-start-2 grid gap-2 text-center md:col-span-1 md:row-start-auto",
+                waiting ? "grid-cols-4" : "grid-cols-3"
+              )}
+            >
+              {shownColumns.map(([label, key]) => (
                 <div
                   key={key}
                   className="flex flex-wrap items-baseline justify-center gap-x-1.5"
