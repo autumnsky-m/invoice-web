@@ -1109,6 +1109,7 @@ export type Database = {
         Args: { p_id: string; p_revision: number }
         Returns: Json
       }
+      delete_leave: { Args: { p_id: string }; Returns: Json }
       delete_leave_adjustment: { Args: { p_id: string }; Returns: Json }
       duplicate_minutes: { Args: { p_id: string }; Returns: string }
       duplicate_quote: { Args: { p_source: string }; Returns: string }

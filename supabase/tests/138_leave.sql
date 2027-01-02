@@ -6,7 +6,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = pg_temp, extensions, public, pg_catalog;
 create temporary table test_results(line text);
 grant insert on test_results to anon, authenticated;
-select plan(139);
+select plan(149);
 
 -- 1 A대표(2단계 인증), 2 A관리자, 3 A직원, 4 A직원, 5 B대표, 6 A관리자, 7 개인 공간, 8 A신입
 create temporary table actors as
@@ -45,7 +45,8 @@ create temporary table r as select gen_random_uuid() trip, gen_random_uuid() spr
   gen_random_uuid() half_am, gen_random_uuid() hour_day, gen_random_uuid() admin_own,
   gen_random_uuid() boss, gen_random_uuid() hour_one, gen_random_uuid() free,
   gen_random_uuid() far_pending, gen_random_uuid() far_confirmed, gen_random_uuid() past,
-  gen_random_uuid() adjust, gen_random_uuid() adjust2, gen_random_uuid() bonus;
+  gen_random_uuid() adjust, gen_random_uuid() adjust2, gen_random_uuid() bonus,
+  gen_random_uuid() recent, gen_random_uuid() ancient;
 grant select on r to authenticated;
 
 create function pg_temp.member(actor integer) returns uuid language sql as $$
@@ -272,6 +273,8 @@ select public.set_leave_settings(
 select pg_temp.login_as(3);
 insert into test_results select is(pg_temp.req(far_pending,pg_temp.body('day','2090-03-06')),'ok:pending',
   '대기 신청') from r;
+insert into test_results select is(pg_temp.res(public.delete_leave(far_pending)),'conflict','대기 신청은 삭제 불가')
+  from r;
 insert into test_results select is(pg_temp.res(public.cancel_leave(far_pending)),'ok','대기 취소') from r;
 insert into test_results select is(pg_temp.res(public.cancel_leave(far_pending)),'ok','다시 취소해도 성공')
   from r;
@@ -289,6 +292,30 @@ insert into test_results select is(pg_temp.res(public.cancel_leave(past)),'past'
   from r;
 select pg_temp.login_as(2);
 insert into test_results select is(pg_temp.res(public.cancel_leave(past)),'ok','관리자는 지난 휴가 취소') from r;
+
+-- 취소한 신청 삭제와 지난 내역
+insert into test_results select is(pg_temp.res(public.delete_leave(past)),'forbidden','남의 신청은 삭제 불가')
+  from r;
+reset role;
+insert into public.leave_requests(id,member_id,company_id,unit,starts_on,ends_on,minutes,day_minutes,status)
+  select x.id,pg_temp.member(3),ids.a,'day',x.day,x.day,480,480,'cancelled'
+  from ids,r,lateral (select extract(year from now() at time zone 'Asia/Seoul')::integer as year) y,
+    lateral (values (r.recent,make_date(y.year-3,1,1)),(r.ancient,make_date(y.year-4,12,31))) x(id,day);
+set local role authenticated;
+select pg_temp.login_as(3);
+insert into test_results select ok(
+  (select count(*) from jsonb_array_elements(public.my_leave()->'requests') x where x->>'id'=r.recent::text)=1
+  and not exists(select from jsonb_array_elements(public.my_leave()->'requests') x
+    where x->>'id'=r.ancient::text),'내 내역은 올해 포함 최근 4개 연도') from r;
+insert into test_results select is(pg_temp.res(public.delete_leave(trip)),'conflict','확정한 휴가는 삭제 불가')
+  from r;
+insert into test_results select is(pg_temp.res(public.delete_leave(spring)),'conflict','반려는 삭제 불가')
+  from r;
+insert into test_results select is(pg_temp.res(public.delete_leave(past)),'ok','취소한 신청 삭제') from r;
+insert into test_results select is(pg_temp.res(public.delete_leave(past)),'ok','다시 삭제해도 성공') from r;
+insert into test_results select ok(not exists(
+    select from jsonb_array_elements(public.my_leave()->'requests') x where x->>'id'=r.past::text),
+  '삭제한 신청은 내역에 없음') from r;
 
 -- 반차와 시각 휴가 (2090년, 하루 8시간)
 select pg_temp.login_as(3);
@@ -394,6 +421,13 @@ insert into test_results select is(pg_temp.res(public.decide_leave(trip,true))||
   ||'/'||pg_temp.res(public.add_leave_adjustment(gen_random_uuid(),pg_temp.member(3),'2027-01-01',1,''))
   ||'/'||pg_temp.res(public.delete_leave_adjustment(bonus)),
   'not_found/not_found/not_found/not_found/not_found','다른 공간의 자료는 바꿀 수 없음') from r;
+insert into test_results select is(pg_temp.res(public.delete_leave(recent)),'ok','다른 공간의 신청은 없는 것으로 봄')
+  from r;
+reset role;
+insert into test_results select ok(exists(select from public.leave_requests where id=r.recent),
+  '다른 공간의 신청은 지워지지 않음') from r;
+set local role authenticated;
+select pg_temp.login_as(5);
 select public.set_leave_total(pg_temp.member(5),2027,5);
 insert into test_results select is(pg_temp.req(trip,pg_temp.body('day','2027-08-02')),'conflict',
   '다른 공간의 신청 ID는 쓸 수 없음') from r;
