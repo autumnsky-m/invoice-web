@@ -12,6 +12,7 @@ import { signOutOthers } from "@/lib/auth/lifecycle"
 import { formatKoreaDateTime } from "@/lib/format"
 import type { Member } from "@/lib/members"
 import { AiConnectionSettings } from "./ai-connection-settings"
+import { CloseSpaceSection } from "./close-space-section"
 import { MemberRoleBadge } from "./member-role-badge"
 import { ProfileDialog } from "./profile-dialog"
 import { TransferNotice } from "./transfer-notice"
@@ -26,10 +27,13 @@ type Viewer = Pick<
 export function AccountSettings({
   viewer,
   account,
+  company,
 }: {
   viewer: Viewer
   account: AccountState
+  company: { kind: "company" | "personal"; name: string }
 }) {
+  const personal = company.kind === "personal"
   const [busy, start] = useTransition()
   return (
     <div className="flex-1 bg-background/70 px-4 py-6 sm:p-7 lg:rounded-b-2xl lg:p-9">
@@ -57,7 +61,7 @@ export function AccountSettings({
                 <h2 className="text-xl font-semibold wrap-anywhere">
                   {viewer.name}
                 </h2>
-                <MemberRoleBadge role={viewer.role} />
+                {!personal && <MemberRoleBadge role={viewer.role} />}
               </div>
               <p className="text-sm wrap-anywhere text-muted-foreground">
                 가입 이름 <span className="ml-1.5">{viewer.signupName}</span>
@@ -144,11 +148,19 @@ export function AccountSettings({
             </ul>
           </details>
         </section>
-        <WithdrawalSection
-          id={viewer.id}
-          owner={viewer.role === "owner"}
-          rechecked={account.rechecked}
-        />
+        {personal ? (
+          <CloseSpaceSection
+            personal
+            name={company.name}
+            rechecked={account.rechecked}
+          />
+        ) : (
+          <WithdrawalSection
+            id={viewer.id}
+            owner={viewer.role === "owner"}
+            rechecked={account.rechecked}
+          />
+        )}
       </div>
     </div>
   )

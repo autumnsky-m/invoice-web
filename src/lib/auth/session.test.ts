@@ -20,6 +20,7 @@ const member = {
   name: "회원",
   signupName: "가입자",
   role: "member",
+  company: { kind: "company", name: "회사" },
 }
 beforeEach(() => {
   vi.clearAllMocks()
@@ -105,4 +106,29 @@ it("팀 목록에는 본인 외의 이름과 역할만 제공한다", async () =
   expect(await getTeam()).toEqual([
     { name: "동료", role: "member", photo: null },
   ])
+})
+
+it("삭제 예정인 공간의 회원은 업무 화면을 열지 못한다", async () => {
+  rpc.mockResolvedValue({
+    data: {
+      status: "closed",
+      role: "owner",
+      company: { kind: "company", name: "회사" },
+      purgeAt: "2027-02-01T00:00:00+00:00",
+    },
+  })
+  expect((await getViewer()).status).toBe("closed")
+  await expect(requireMember()).rejects.toMatchObject({
+    digest: expect.stringContaining("/account/status"),
+  })
+})
+it("개인 공간은 대표여도 관리자 페이지가 없다", async () => {
+  rpc.mockResolvedValue({
+    data: {
+      ...member,
+      role: "owner",
+      company: { kind: "personal", name: "회원" },
+    },
+  })
+  await expect(requireOwner()).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK")
 })

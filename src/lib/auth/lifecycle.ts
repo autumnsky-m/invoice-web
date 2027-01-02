@@ -132,6 +132,16 @@ export async function changeMember(
   return cleaned ? "ok" : "queued"
 }
 
+// 삭제 예정인 회사의 구성원이 기다리지 않고 나갑니다.
+export async function leaveClosedSpace() {
+  const client = await createSupabaseClient({ writeCookies: true })
+  const { data, error } = await client.rpc("leave_closed_company")
+  if (error || data !== "ok") return null
+  const cleaned = await cleanUp()
+  await client.auth.signOut({ scope: "local" })
+  return cleaned ? ("done" as const) : ("queued" as const)
+}
+
 export async function signOutOthers() {
   await requireMember()
   const client = await createSupabaseClient({ writeCookies: true })

@@ -32,20 +32,25 @@ returns void language sql as $$
 $$;
 
 grant execute on function pg_temp.login_as(integer,text) to authenticated;
+-- 가입은 초대 링크로만 합니다. 대표의 회사에 시험용 링크를 둡니다.
+insert into private.invites(company_id,token,expires_at)
+  select company_id,repeat('a',48),now()+interval '1 hour' from public.profiles
+  where id=(select mid from actors where n=1)
+  on conflict (company_id) do update set token=excluded.token,expires_at=excluded.expires_at;
 select plan(96);
 set local role anon;
 insert into test_results select throws_ok('select id from public.profiles','42501',null,'비로그인 회원 조회 차단');
-insert into test_results select throws_ok('select public.apply_membership(''신청'')','42501',null,'비로그인 신청 차단');
+insert into test_results select throws_ok('select public.join_with_invite(repeat(''a'',48),''신청'')','42501',null,'비로그인 신청 차단');
 set local role authenticated;
 select pg_temp.login_as(3);
 select set_config('request.jwt.claims',jsonb_set(auth.jwt(),'{amr}','[{"method":"password"}]')::text,true);
 insert into test_results select throws_ok('select public.my_membership()','42501',null,'Google 계정이어도 비밀번호 세션은 차단');
 select pg_temp.login_as(9);
-insert into test_results select throws_ok('select public.apply_membership(''미연결'')','42501',null,'Google 미연결 차단');
+insert into test_results select throws_ok('select public.join_with_invite(repeat(''a'',48),''미연결'')','42501',null,'Google 미연결 차단');
 select pg_temp.login_as(8);
 insert into test_results select is(public.my_membership(),null::jsonb,'미신청');
-insert into test_results select is(public.apply_membership(' 신청자 '),'{"status":"pending"}'::jsonb,'신청은 승인 대기');
-insert into test_results select is(public.apply_membership('중복'),'{"status":"pending"}'::jsonb,'재신청 불변');
+insert into test_results select is(public.join_with_invite(repeat('a',48),' 신청자 '),'{"status":"pending"}'::jsonb,'신청은 승인 대기');
+insert into test_results select is(public.join_with_invite(repeat('a',48),'중복'),'{"status":"pending"}'::jsonb,'재신청 불변');
 insert into test_results select is((select count(*) from public.team_members()),0::bigint,'승인 전에 팀원 차단');
 insert into test_results select throws_ok('update public.profiles set role=''owner''','42501',null,'역할 직접 수정 차단');
 select pg_temp.login_as(3);

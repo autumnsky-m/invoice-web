@@ -7,10 +7,9 @@ import { redirect } from "next/navigation"
 import { returnCookie } from "@/config/auth"
 import { cookieOptions, supabaseConfig } from "@/lib/supabase/config"
 import { createSupabaseClient } from "@/lib/supabase/server"
-import { googleApplicationSchema } from "@/lib/validations/auth"
 
-import { homeFor, loginOrigin, returnPath } from "./navigation"
-import { getViewer, requireMember, requireOwner } from "./session"
+import { loginOrigin, returnPath } from "./navigation"
+import { requireMember, requireOwner } from "./session"
 import { proofClient, recheckCookie } from "./recheck"
 
 export async function signInWithGoogle(form: FormData) {
@@ -56,21 +55,6 @@ async function googleLogin(form: FormData, recheck: boolean) {
   )
     redirect("/login?error=service")
   redirect(destination.href as import("next").Route)
-}
-
-export async function applyForMembership(name: string) {
-  const viewer = await getViewer()
-  if (viewer.status !== "applicant") redirect(homeFor(viewer.status))
-  const parsed = googleApplicationSchema.safeParse({ name })
-  if (!parsed.success) return parsed.error.issues[0].message
-  const client = await createSupabaseClient({ writeCookies: true })
-  const { error } = await client.rpc("apply_membership", {
-    p_name: parsed.data.name,
-  })
-  if (error)
-    return "가입 신청을 저장하지 못했습니다. 다시 로그인한 뒤 시도해 주세요."
-  revalidatePath("/account/status")
-  redirect("/account/status")
 }
 
 export async function signOut() {

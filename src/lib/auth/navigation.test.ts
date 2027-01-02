@@ -77,3 +77,11 @@ it("승인된 회원만 프로젝트로 보낸다", () => {
     expect(homeFor(status)).toBe("/account/status")
   expect(homeFor("approved")).toBe("/quotes")
 })
+
+it("초대 주소는 로그인 뒤 돌아오되 토큰을 주소 인자에 남기지 않는다", () => {
+  const path = `/invite/${"a".repeat(48)}`
+  expect(returnPath(path)).toBe(path)
+  expect(returnPath("/invite/짧은값")).toBe("/quotes")
+  expect(returnPath(`${path}/../admin`)).toBe("/quotes")
+  expect(loginPath(`https://company.example${path}`)).toBe("/login")
+})

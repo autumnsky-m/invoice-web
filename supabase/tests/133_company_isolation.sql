@@ -161,7 +161,7 @@ insert into test_results select is((select count(*) from public.member_directory
 insert into test_results select is((select count(*) from public.team_members()),3::bigint,'팀원은 자기 공간만');
 insert into test_results select is(public.account_state()->>'transfer',null,'A의 이관 안 보임');
 insert into test_results select is(public.my_membership()->>'id',(select mid::text from actors where n=5),'자기 회원 정보');
-insert into test_results select is(public.apply_membership('검토-다시')->>'role','owner','기존 회원의 재신청은 변화 없음');
+insert into test_results select is(public.join_with_invite(repeat('0',48),'검토-다시')->>'role','owner','기존 회원의 재신청은 변화 없음');
 insert into test_results select is(public.editor_quote(pub),null,'A 견적 열기 불가') from ids;
 insert into test_results select is(public.editor_minutes(doc),null,'A 회의록 열기 불가') from ids;
 insert into test_results select is(public.published_token(pub),null,'A 고객 링크 조회 불가') from ids;
@@ -256,10 +256,10 @@ insert into test_results select ok(public.shared_minutes(share) is not null,'A �
 insert into test_results select is(public.shared_minutes_pdf_wait(share),0,'A 공유 회의록 PDF 제한') from ids;
 reset role;
 
--- 가입: 공간이 둘 이상이면 초대 없이 어디에도 신청할 수 없다.
+-- 가입: 초대 없이는 어디에도 신청할 수 없다.
 set local role authenticated;
 select pg_temp.login_as(8);
-insert into test_results select throws_ok($q$select public.apply_membership('검토-외부')$q$,'42501','invite_required','초대 없는 가입 차단');
+insert into test_results select throws_ok($q$select public.join_with_invite(repeat('0',48),'검토-외부')$q$,'22023','invalid_invite','초대 없는 가입 차단');
 -- B 안에서의 이관과 본인 탈퇴
 select pg_temp.login_as(5);
 insert into test_results select is(public.member_change('requestTransfer',(select mid from actors where n=6)),
@@ -312,7 +312,7 @@ insert into test_results select is((select string_agg(display_name,',' order by 
 -- 구조 검사: 함수와 표가 늘 때 빠뜨리면 실패한다.
 insert into test_results select is((select coalesce(string_agg(proname,',' order by proname),'') from pg_proc
   where pronamespace='public'::regnamespace and proname<>all(array[
-    'account_state','apply_membership','change_quote_alias','confirm_recheck','create_folder','create_minutes_copy',
+    'account_state','change_quote_alias','confirm_recheck','create_folder','create_minutes_copy',
     'create_quote','create_quote_copy','customer_quote','duplicate_minutes','duplicate_quote','editor_minutes',
     'editor_quote','excel_export_wait','leave_minutes','leave_quote','list_document_trash','list_minutes_rows',
     'list_quote_rows','list_trash','member_change','member_directory','minutes_export_wait','move_to_trash',
@@ -322,14 +322,18 @@ insert into test_results select is((select coalesce(string_agg(proname,',' order
     'share_minutes','shared_minutes','shared_minutes_pdf_wait','start_recheck','team_members','trashed_minutes',
     'trashed_quote','unpublish_quote','unshare_minutes','watch_minutes','watch_quote',
     -- 서버·예약 작업 전용: 회원의 공간과 무관한 정리 작업
-    'cleanup_ticket','finish_cleanup','take_cleanup','profile_photo_path','unused_supplier_images'])),
+    'cleanup_ticket','finish_cleanup','take_cleanup','profile_photo_path','unused_supplier_images',
+    -- 가입·초대·공간 삭제: 134_workspaces.sql에서 확인
+    'close_company','create_invite','create_workspace','invite_preview','invite_state','join_with_invite',
+    'leave_closed_company','restore_company','revoke_invite'])),
   '','모든 public 함수를 이 시험에서 확인');
 insert into test_results select is((select coalesce(string_agg(proname,',' order by proname),'') from pg_proc
   where pronamespace='private'::regnamespace and prosecdef and pg_get_userbyid(proowner)<>'app_tenant'
   and proname<>all(array[
     -- 본인 확인·가입
     'session_user_id','current_company','sole_company','is_approved_member','is_owner_mfa','my_membership',
-    'apply_membership','account_state','start_recheck','confirm_recheck','rechecked','record_login',
+    'account_state','start_recheck','confirm_recheck','rechecked','record_login','company_open',
+    'create_workspace','invite_preview','join_with_invite','close_company','restore_company','leave_closed_company',
     -- auth·storage를 읽으며 공간이나 본인으로 직접 거름
     'member_directory','save_profile','supplier_image','record_quote_change',
     -- 로그인 없는 링크(토큰)와 서버 정리 작업

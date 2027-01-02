@@ -36,6 +36,33 @@ const memberName = (required: string) =>
     .min(1, required)
     .max(nameMaxLength, `이름은 ${nameMaxLength}자까지 입력할 수 있습니다.`)
 
+// DB의 companies 이름 제약과 같은 값입니다.
+export const companyNameMaxLength = 100
+export const companySchema = z.object({
+  companyName: z
+    .string()
+    .trim()
+    .min(1, "회사명을 입력해 주세요.")
+    .max(
+      companyNameMaxLength,
+      `회사명은 ${companyNameMaxLength}자까지 입력할 수 있습니다.`
+    ),
+  name: memberName("이름을 입력해 주세요."),
+})
+
+// 초대 링크 전체나 토큰만 붙여 넣어도 받습니다.
+export function inviteToken(value: string) {
+  return /(?:^|\/invite\/)([a-f0-9]{48})\/?$/.exec(value.trim())?.[1] ?? null
+}
+export const inviteLinkSchema = z.object({
+  link: z
+    .string()
+    .refine(
+      (value) => inviteToken(value) !== null,
+      "초대 링크를 확인해 주세요."
+    ),
+})
+
 export const profileSchema = z.object({
   name: memberName("표시 이름을 입력해 주세요."),
 })

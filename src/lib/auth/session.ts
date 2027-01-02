@@ -10,6 +10,10 @@ import { photoUrl } from "./account"
 import { homeFor, loginPath } from "./navigation"
 
 const role = z.enum(["owner", "admin", "member"])
+const company = z.object({
+  kind: z.enum(["company", "personal"]),
+  name: z.string(),
+})
 const membership = z.union([
   z.object({
     status: z.literal("approved"),
@@ -18,6 +22,13 @@ const membership = z.union([
     signupName: z.string().min(1),
     photoId: z.uuid().nullish(),
     role,
+    company,
+  }),
+  z.object({
+    status: z.literal("closed"),
+    role,
+    company,
+    purgeAt: z.string(),
   }),
   z.object({
     status: z.enum(["pending", "rejected", "suspended", "withdrawn"]),
@@ -71,9 +82,10 @@ export async function requireMember() {
 }
 
 // 인증 앱 설정 화면에서도 승인된 대표 관리자만 허용합니다.
+// 개인 공간은 회원 관리와 2단계 인증이 없습니다.
 export const requireOwnerAccount = cache(async () => {
   const member = await requireMember()
-  if (member.role !== "owner") notFound()
+  if (member.role !== "owner" || member.company.kind !== "company") notFound()
   return member
 })
 
@@ -110,4 +122,25 @@ export async function getTeam() {
       role: role.parse(row.role),
       photo: photoUrl(row.photo_id),
     }))
+}
+
+const invite = z.object({ token: z.string(), expiresAt: z.string() }).nullable()
+
+// 관리자 페이지에서 씁니다. 쓸 수 있는 링크가 없으면 null입니다.
+export async function getInvite() {
+  await requireOwner()
+  const client = await createSupabaseClient()
+  const { data, error } = await client.rpc("invite_state")
+  const parsed = invite.safeParse(data)
+  if (error || !parsed.success)
+    throw new Error("초대 링크를 불러오지 못했습니다.")
+  return parsed.data
+}
+
+// 쓸 수 없는 링크면 null입니다.
+export async function getInvitePreview(token: string) {
+  const client = await createSupabaseClient()
+  const { data, error } = await client.rpc("invite_preview", { p_token: token })
+  if (error) throw new Error("초대를 확인하지 못했습니다.")
+  return data as string | null
 }

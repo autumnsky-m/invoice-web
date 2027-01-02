@@ -35,7 +35,7 @@ export function WithdrawalSection({
         <h2 className="font-semibold">회원 탈퇴</h2>
         <p className="mt-1.5 text-sm leading-6 break-keep text-muted-foreground">
           {owner
-            ? "대표 관리자는 다른 관리자에게 관리 책임을 넘긴 뒤 탈퇴할 수 있습니다."
+            ? "대표 관리자는 관리 책임을 넘긴 뒤 탈퇴합니다. 회사를 닫으려면 관리자 페이지의 [권한 관리]에서 삭제해 주세요."
             : "프로필과 로그인 정보가 삭제됩니다. 회사 문서와 공유 링크는 유지됩니다."}
         </p>
       </div>

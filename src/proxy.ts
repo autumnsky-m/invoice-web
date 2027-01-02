@@ -21,6 +21,7 @@ export const config = {
   matcher: [
     "/",
     "/login",
+    "/invite/:path*",
     "/account/:path*",
     "/quotes/:path*",
     "/minutes/:path*",

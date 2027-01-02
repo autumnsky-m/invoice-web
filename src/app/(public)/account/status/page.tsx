@@ -3,11 +3,13 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
 import { GoogleMark } from "@/components/common/google-mark"
-import { GoogleApplication } from "@/components/forms/google-application"
+import { WorkspaceStart } from "@/components/forms/workspace-start"
+import { ClosedSpaceActions } from "@/components/sections/auth/closed-space"
 import { LogoutButton } from "@/components/sections/auth/logout"
 import { getViewer } from "@/lib/auth/session"
 import { homeFor } from "@/lib/auth/navigation"
 import { AuthFrame } from "@/components/sections/auth/auth-frame"
+import { formatKoreaDateTime } from "@/lib/format"
 
 export const metadata: Metadata = { title: "가입 상태" }
 
@@ -52,8 +54,8 @@ export default async function AccountStatusPage() {
   if (viewer.status === "applicant")
     return (
       <AuthFrame
-        title="가입 신청"
-        description="Google 계정의 이메일과 관리자에게 표시할 이름을 확인해 주세요."
+        title="시작하기"
+        description="어떻게 쓸지 골라 주세요. 계정 하나에는 공간 하나만 둡니다."
         footer={footer}
       >
         <div className="flex items-center gap-3 rounded-xl border px-4 py-3">
@@ -67,9 +69,33 @@ export default async function AccountStatusPage() {
             </p>
           </div>
         </div>
-        <GoogleApplication name={viewer.name} />
+        <WorkspaceStart name={viewer.name} />
       </AuthFrame>
     )
+  if (viewer.status === "closed") {
+    const personal = viewer.company.kind === "personal"
+    const owner = viewer.role === "owner"
+    return (
+      <AuthFrame
+        title={personal ? "계정 삭제 예정" : "회사 삭제 예정"}
+        description={`${viewer.company.name}의 사용이 멈췄습니다.`}
+        footer={footer}
+      >
+        <div className="rounded-xl bg-accent/60 p-4 text-sm leading-6 break-keep">
+          <p>
+            {formatKoreaDateTime(viewer.purgeAt)}에 모든 자료를 영구 삭제합니다.
+            {owner
+              ? " 그 전에는 취소할 수 있습니다."
+              : " 취소는 대표 관리자만 할 수 있습니다."}
+          </p>
+        </div>
+        <p className="text-center text-sm wrap-anywhere text-muted-foreground">
+          {viewer.email}
+        </p>
+        <ClosedSpaceActions owner={owner} />
+      </AuthFrame>
+    )
+  }
   const { title, description, detail, icon: Icon } = notices[viewer.status]
   return (
     <AuthFrame title={title} description={description} footer={footer}>

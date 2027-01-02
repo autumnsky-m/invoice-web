@@ -28,6 +28,8 @@ export async function refreshSession(request: NextRequest) {
   if (
     !data?.claims.sub &&
     pathname !== "/login" &&
+    // 초대 화면은 로그인 전에도 열고, 토큰을 주소 인자로 옮기지 않습니다.
+    !pathname.startsWith("/invite/") &&
     ["GET", "HEAD"].includes(request.method)
   ) {
     const login = request.nextUrl.clone()

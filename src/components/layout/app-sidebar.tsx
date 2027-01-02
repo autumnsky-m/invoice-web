@@ -58,10 +58,22 @@ const accountLinks = [
   { label: "팀원 목록", href: "/account/team", icon: Users },
 ] as const
 
-function AccountMenu({ name, photo }: { name: string; photo: string | null }) {
+function AccountMenu({
+  name,
+  photo,
+  personal,
+}: {
+  name: string
+  photo: string | null
+  personal: boolean
+}) {
+  // 개인 공간에는 팀원이 없습니다.
+  const links = accountLinks.filter(
+    ({ href }) => !personal || href !== "/account/team"
+  )
   const pathname = usePathname()
   const [hash, setHash] = useState("")
-  const current = accountLinks.some(({ href }) => href === pathname + hash)
+  const current = links.some(({ href }) => href === pathname + hash)
     ? pathname + hash
     : pathname
   const currentType = current === pathname ? "page" : "location"
@@ -78,10 +90,8 @@ function AccountMenu({ name, photo }: { name: string; photo: string | null }) {
           <SidebarMenuButton
             type="button"
             tooltip="설정"
-            aria-label="설정 · 내 계정, AI 연결, 팀원 목록"
-            isActive={accountLinks.some(({ href }) =>
-              isActivePath(pathname, href)
-            )}
+            aria-label={`설정 · ${links.map((link) => link.label).join(", ")}`}
+            isActive={links.some(({ href }) => isActivePath(pathname, href))}
             className={cn(
               menuButtonClass,
               "aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
@@ -104,7 +114,7 @@ function AccountMenu({ name, photo }: { name: string; photo: string | null }) {
         align="start"
         className="min-w-48 rounded-xl p-1.5 shadow-lg"
       >
-        {accountLinks.map(({ href, label, icon: Icon }) => {
+        {links.map(({ href, label, icon: Icon }) => {
           const active = isActivePath(current, href)
           return (
             <DropdownMenuItem
@@ -139,9 +149,11 @@ function AccountMenu({ name, photo }: { name: string; photo: string | null }) {
 export function AppSidebar({
   name,
   photo,
+  personal,
 }: {
   name: string
   photo: string | null
+  personal: boolean
 }) {
   const pathname = usePathname()
   const { logout, pending, failed } = useLogout()
@@ -238,7 +250,7 @@ export function AppSidebar({
       <SidebarFooter className="mx-4 border-t px-0 py-4 group-data-[collapsible=icon]:mx-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <AccountMenu name={name} photo={photo} />
+            <AccountMenu name={name} photo={photo} personal={personal} />
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton

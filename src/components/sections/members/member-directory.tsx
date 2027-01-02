@@ -1,7 +1,7 @@
 "use client"
 
 import { ChevronDown, Search, Users, X } from "lucide-react"
-import { useRef, useState, useTransition } from "react"
+import { useRef, useState, useTransition, type ReactNode } from "react"
 import { actionFallback } from "@/lib/action-fallback"
 import { changeMember } from "@/lib/auth/lifecycle"
 import { RoleDialog, RecheckNotice } from "./role-dialog"
@@ -64,10 +64,13 @@ export function MemberDirectory({
   rolesOnly = false,
   adminsOnly = false,
   initialStatus = "all",
+  children,
 }: {
   rolesOnly?: boolean
   adminsOnly?: boolean
   initialStatus?: MemberStatus | "all"
+  // 제목 아래에 둘 내용
+  children?: ReactNode
 }) {
   const { viewer, members, transfer, rechecked } = useAdminDirectory()
   const [roleTarget, setRoleTarget] = useState<{
@@ -205,6 +208,7 @@ export function MemberDirectory({
             </div>
           </div>
         </div>
+        {children}
         {rolesOnly ? (
           <>
             <RecheckNotice rechecked={rechecked} />

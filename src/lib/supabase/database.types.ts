@@ -14,11 +14,46 @@ export type Database = {
   }
   public: {
     Tables: {
+      companies: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          document_prefix: string
+          id: string
+          kind: string
+          name: string
+          purge_at: string | null
+          purged_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          document_prefix?: string
+          id?: string
+          kind?: string
+          name: string
+          purge_at?: string | null
+          purged_at?: string | null
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          document_prefix?: string
+          id?: string
+          kind?: string
+          name?: string
+          purge_at?: string | null
+          purged_at?: string | null
+        }
+        Relationships: []
+      }
       member_events: {
         Row: {
           action: string
           actor_id: string | null
           automatic: boolean
+          company_id: string
           created_at: string
           from_role: string | null
           from_status: string | null
@@ -33,6 +68,7 @@ export type Database = {
           action: string
           actor_id?: string | null
           automatic?: boolean
+          company_id?: string
           created_at?: string
           from_role?: string | null
           from_status?: string | null
@@ -46,6 +82,7 @@ export type Database = {
           action?: string
           actor_id?: string | null
           automatic?: boolean
+          company_id?: string
           created_at?: string
           from_role?: string | null
           from_status?: string | null
@@ -64,6 +101,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "member_events_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "member_events_member_id_fkey"
             columns: ["member_id"]
             isOneToOne: false
@@ -76,6 +120,7 @@ export type Database = {
         Row: {
           author_id: string | null
           body: NonNullable<Json>
+          company_id: string
           copied: boolean
           created_at: string
           id: string
@@ -88,6 +133,7 @@ export type Database = {
         Insert: {
           author_id?: string | null
           body: NonNullable<Json>
+          company_id?: string
           copied?: boolean
           created_at?: string
           id?: string
@@ -99,6 +145,7 @@ export type Database = {
         Update: {
           author_id?: string | null
           body?: NonNullable<Json>
+          company_id?: string
           copied?: boolean
           created_at?: string
           id?: string
@@ -113,6 +160,13 @@ export type Database = {
             columns: ["author_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "minutes_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
             referencedColumns: ["id"]
           },
           {
@@ -217,6 +271,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          company_id: string
           created_at: string
           display_name: string | null
           id: string
@@ -234,6 +289,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string
           created_at?: string
           display_name?: string | null
           id?: string
@@ -250,6 +306,7 @@ export type Database = {
           withdrawn_at?: string | null
         }
         Update: {
+          company_id?: string
           created_at?: string
           display_name?: string | null
           id?: string
@@ -267,6 +324,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "profiles_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "profiles_reviewed_by_fkey"
             columns: ["reviewed_by"]
             isOneToOne: false
@@ -277,22 +341,33 @@ export type Database = {
       }
       project_folders: {
         Row: {
+          company_id: string
           created_at: string
           name: string
           version: string
         }
         ComputedFields: never
         Insert: {
+          company_id?: string
           created_at?: string
           name: string
           version?: string
         }
         Update: {
+          company_id?: string
           created_at?: string
           name?: string
           version?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "project_folders_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       quote_items: {
         Row: {
@@ -387,6 +462,7 @@ export type Database = {
           author_id: string | null
           client_name: string
           column_widths: Json | null
+          company_id: string
           copied_title: string | null
           created_at: string
           document_number: string | null
@@ -416,6 +492,7 @@ export type Database = {
           author_id?: string | null
           client_name?: string
           column_widths?: Json | null
+          company_id?: string
           copied_title?: string | null
           created_at?: string
           document_number?: string | null
@@ -444,6 +521,7 @@ export type Database = {
           author_id?: string | null
           client_name?: string
           column_widths?: Json | null
+          company_id?: string
           copied_title?: string | null
           created_at?: string
           document_number?: string | null
@@ -476,6 +554,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "quotes_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "quotes_trash_batch_fk"
             columns: ["trash_batch_id"]
             isOneToOne: false
@@ -490,6 +575,7 @@ export type Database = {
           business_item: string
           business_number: string
           business_type: string
+          company_id: string
           company_name: string
           fax: string
           id: number
@@ -506,6 +592,7 @@ export type Database = {
           business_item?: string
           business_number?: string
           business_type?: string
+          company_id?: string
           company_name?: string
           fax?: string
           id?: number
@@ -521,6 +608,7 @@ export type Database = {
           business_item?: string
           business_number?: string
           business_type?: string
+          company_id?: string
           company_name?: string
           fax?: string
           id?: number
@@ -531,10 +619,19 @@ export type Database = {
           seal_id?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "supplier_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       trash_batches: {
         Row: {
+          company_id: string
           deleted_at: string
           deleted_by: string | null
           folder_name: string | null
@@ -543,6 +640,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string
           deleted_at?: string
           deleted_by?: string | null
           folder_name?: string | null
@@ -550,6 +648,7 @@ export type Database = {
           manual?: boolean
         }
         Update: {
+          company_id?: string
           deleted_at?: string
           deleted_by?: string | null
           folder_name?: string | null
@@ -557,6 +656,13 @@ export type Database = {
           manual?: boolean
         }
         Relationships: [
+          {
+            foreignKeyName: "trash_batches_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "trash_batches_deleted_by_fkey"
             columns: ["deleted_by"]
@@ -572,17 +678,22 @@ export type Database = {
     }
     Functions: {
       account_state: { Args: Record<PropertyKey, never>; Returns: Json }
-      apply_membership: { Args: { p_name: string }; Returns: Json }
       change_quote_alias: {
         Args: { p_alias: string; p_expected: string; p_id: string }
         Returns: Json
       }
       cleanup_ticket: { Args: Record<PropertyKey, never>; Returns: string }
+      close_company: { Args: { p_name: string }; Returns: string }
       confirm_recheck: { Args: { p_challenge: string }; Returns: boolean }
       create_folder: { Args: { p_name: string }; Returns: Json }
+      create_invite: { Args: Record<PropertyKey, never>; Returns: Json }
       create_minutes_copy: { Args: { p_body: string }; Returns: Json }
       create_quote: { Args: Record<PropertyKey, never>; Returns: string }
       create_quote_copy: { Args: { p_body: Json }; Returns: Json }
+      create_workspace: {
+        Args: { p_company_name: string; p_kind: string; p_name: string }
+        Returns: Json
+      }
       customer_quote: { Args: { p_token: string }; Returns: Json }
       duplicate_minutes: { Args: { p_id: string }; Returns: string }
       duplicate_quote: { Args: { p_source: string }; Returns: string }
@@ -590,6 +701,16 @@ export type Database = {
       editor_quote: { Args: { p_id: string }; Returns: Json }
       excel_export_wait: { Args: Record<PropertyKey, never>; Returns: number }
       finish_cleanup: { Args: { p_id: string }; Returns: undefined }
+      invite_preview: { Args: { p_token: string }; Returns: string }
+      invite_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      join_with_invite: {
+        Args: { p_name: string; p_token: string }
+        Returns: Json
+      }
+      leave_closed_company: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       leave_minutes: { Args: { p_tab: string }; Returns: undefined }
       leave_quote: { Args: { p_tab: string }; Returns: undefined }
       list_document_trash: {
@@ -680,11 +801,13 @@ export type Database = {
       purge_trash: { Args: { p_selection: Json }; Returns: Json }
       quote_pdf_wait: { Args: { p_token: string }; Returns: number }
       record_login: { Args: Record<PropertyKey, never>; Returns: undefined }
+      restore_company: { Args: Record<PropertyKey, never>; Returns: string }
       restore_trash: { Args: { p_selection: Json }; Returns: Json }
       review_membership: {
         Args: { p_action: string; p_member_id: string }
         Returns: string
       }
+      revoke_invite: { Args: Record<PropertyKey, never>; Returns: undefined }
       save_minutes: {
         Args: { p_body: string; p_id: string; p_revision: number }
         Returns: Json

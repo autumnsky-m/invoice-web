@@ -50,7 +50,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {withdrawn === "queued"
             ? "남은 개인정보 삭제를 자동으로 재시도합니다. "
             : ""}
-          다시 가입하려면 새로 승인을 받아야 합니다.
+          다시 로그인하면 새로 시작할 수 있습니다.
         </p>
       ) : null}
       {message && (
@@ -63,8 +63,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       )}
       {inApp ? <InAppNotice url={loginUrl} /> : <GoogleButton next={path} />}
       <p className="text-sm leading-6 break-keep text-muted-foreground">
-        처음 방문하셨나요? Google 인증 후 이름을 확인해 가입을 신청하세요. 대표
-        관리자가 승인하면 이용할 수 있습니다.
+        처음 방문하셨나요? 로그인한 뒤 회사를 만들거나, 초대를 받아 참여하거나,
+        개인용으로 시작할 수 있습니다.
       </p>
     </AuthFrame>
   )

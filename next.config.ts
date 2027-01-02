@@ -34,11 +34,13 @@ const nextConfig: NextConfig = {
     "/minutes/*/pdf": pdfFonts,
     "/m/*/pdf": pdfFonts,
   },
-  // 고객 링크의 토큰과 로그인 복귀 코드가 개발 서버 요청 기록에 남지 않도록 합니다.
+  // 고객·초대 링크의 토큰과 로그인 복귀 코드가 개발 서버 요청 기록에 남지 않도록 합니다.
+  // 서버 함수 기록은 인자(초대 링크 등)까지 남기므로 끕니다.
   logging: {
     incomingRequests: {
-      ignore: [/^\/(?:q|m)\//, /^\/auth\//, /^\/account\/mfa/],
+      ignore: [/^\/(?:q|m|invite)\//, /^\/auth\//, /^\/account\/mfa/],
     },
+    serverFunctions: false,
   },
   // <Link href>·router.push의 주소를 실제 페이지 목록과 대조해 타입 검사
   typedRoutes: true,
@@ -63,7 +65,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/:scope(q|m|auth)/:path*",
+        source: "/:scope(q|m|auth|invite)/:path*",
         headers: [
           { key: "Cache-Control", value: "private, no-store" },
           { key: "Referrer-Policy", value: "no-referrer" },

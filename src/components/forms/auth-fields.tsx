@@ -55,7 +55,13 @@ export function AuthField<T extends FieldValues>({
   control: Control<T>
   name: FieldPath<T>
   label: string
-  autoComplete: "email" | "name" | "current-password" | "new-password"
+  autoComplete:
+    | "email"
+    | "name"
+    | "organization"
+    | "off"
+    | "current-password"
+    | "new-password"
   placeholder: string
   revalidate?: FieldPath<T>
   maxLength?: number
