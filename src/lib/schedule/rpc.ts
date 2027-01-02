@@ -1,6 +1,7 @@
 // 웹 DB 일정 함수와 주고받는 모양. 웹과 로컬 앱이 같이 씁니다.
 import { z } from "zod"
 
+import { teamLeavesSchema } from "@/lib/leave/rpc"
 import { EVENT_KINDS, type EventValues } from "@/lib/validations/schedule"
 
 import type { ScheduleData } from "./types"
@@ -31,16 +32,18 @@ const schedule = z.object({
   ),
 })
 
-/** list_schedule과 company_members의 결과를 화면의 모양으로 바꿉니다. */
+/** list_schedule·company_members·list_leaves의 결과를 화면의 모양으로 바꿉니다. */
 export function toScheduleData(
   list: unknown,
   members: unknown,
+  leaves: unknown,
   space: string,
   now = new Date()
 ): ScheduleData {
   return {
     ...schedule.parse(list),
     members: z.array(member).parse(members),
+    leaves: teamLeavesSchema.parse(leaves),
     space,
     checkedAt: now.toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul" }),
   }

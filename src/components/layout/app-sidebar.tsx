@@ -10,6 +10,7 @@ import {
   Sparkles,
   NotebookText,
   Trash2,
+  TreePalm,
   UserRound,
   Users,
   X,
@@ -179,6 +180,17 @@ export function AppSidebar({
       active: isActivePath(pathname, "/schedule"),
       render: <Link href="/schedule" onNavigate={guardNavigation} />,
     },
+    // 개인 공간에는 연차가 없습니다.
+    ...(personal
+      ? []
+      : [
+          {
+            label: "연차",
+            icon: TreePalm,
+            active: isActivePath(pathname, "/leave"),
+            render: <Link href="/leave" onNavigate={guardNavigation} />,
+          },
+        ]),
     {
       label: "공급자 정보",
       icon: Building2,

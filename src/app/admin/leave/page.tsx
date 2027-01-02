@@ -27,7 +27,12 @@ export default async function LeavePage({
   return (
     <AdminWorkspace>
       <div className="grid gap-5">
-        <h1 className="text-[26px] font-bold tracking-tight">연차 관리</h1>
+        <div className="space-y-1">
+          <h1 className="text-[26px] font-bold tracking-tight">연차 관리</h1>
+          <p className="text-sm break-keep text-muted-foreground">
+            휴가 승인은 [연차] 화면의 [승인] 탭에서 합니다.
+          </p>
+        </div>
         <LeaveSettingsSection settings={data.settings} />
         <EmployeesSection
           members={data.members}

@@ -1,3 +1,4 @@
+import type { TeamLeave } from "@/lib/leave/rpc"
 import type { EventKind } from "@/lib/validations/schedule"
 
 export type ScheduleMember = { id: string; name: string }
@@ -27,6 +28,8 @@ export type Schedule = {
   events: ScheduleEvent[]
   holidays: Holiday[]
   members: ScheduleMember[]
+  /** 휴가. 개인 공간은 항상 빈 배열입니다. */
+  leaves: TeamLeave[]
 }
 
 /** 웹에서 한 번 읽은 내용 */

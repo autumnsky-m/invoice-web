@@ -23,11 +23,26 @@ const columns = [
   ["남음", "remaining"],
 ] as const
 
-function YearLink({ year, label }: { year: number; label: string }) {
+/** 관리자 화면(admin)과 연차 화면의 [승인] 탭(work)에서 함께 씁니다. */
+type Base = "admin" | "work"
+
+function YearLink({
+  year,
+  label,
+  base,
+}: {
+  year: number
+  label: string
+  base: Base
+}) {
   const Icon = label === "이전 해" ? ChevronLeft : ChevronRight
   return (
     <Link
-      href={`/admin/leave?year=${year}`}
+      href={
+        base === "admin"
+          ? { pathname: "/admin/leave", query: { year } }
+          : { pathname: "/leave", query: { tab: "approve", year } }
+      }
       aria-label={label}
       onNavigate={guardNavigation}
       className={cn(buttonVariants({ variant: "outline", size: "icon" }))}
@@ -42,11 +57,13 @@ export function EmployeesSection({
   settings,
   year,
   today,
+  base = "admin",
 }: {
   members: LeaveEmployee[]
   settings: LeaveSettings
   year: number
   today: string
+  base?: Base
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const open = members.find((member) => member.id === openId)
@@ -56,11 +73,11 @@ export function EmployeesSection({
         <h2 className="font-semibold">직원별 연차</h2>
         {settings.calcMode === "manual" && (
           <div className="flex items-center gap-2">
-            <YearLink year={year - 1} label="이전 해" />
+            <YearLink year={year - 1} label="이전 해" base={base} />
             <span className="min-w-16 text-center font-medium tabular-nums">
               {year}년
             </span>
-            <YearLink year={year + 1} label="다음 해" />
+            <YearLink year={year + 1} label="다음 해" base={base} />
           </div>
         )}
       </div>

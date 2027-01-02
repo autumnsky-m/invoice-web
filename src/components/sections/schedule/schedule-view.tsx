@@ -12,14 +12,17 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState, useSyncExternalStore, useTransition } from "react"
+import { useState, useTransition } from "react"
 import useLocalStorageState from "use-local-storage-state"
 
 import { OperatorPageHeader } from "@/components/layout/operator-page-header"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useOnline } from "@/hooks/use-online"
 import { useRefreshOnReturn } from "@/hooks/use-refresh-on-return"
 import { formatDate } from "@/lib/format"
+import { leaveListDay, leavesOn } from "@/lib/leave/calendar"
+import type { TeamLeave } from "@/lib/leave/rpc"
 import {
   dayLabel,
   kindDots,
@@ -38,18 +41,10 @@ import { EVENT_KINDS } from "@/lib/validations/schedule"
 
 import { EventDialog } from "./event-dialog"
 import { EventItem } from "./event-item"
+import { LeaveRows } from "./leave-rows"
 import { MonthGrid } from "./month-grid"
 
 type Target = { id: string; day: string; initial: ScheduleEvent | null }
-
-function subscribeOnline(onChange: () => void) {
-  window.addEventListener("online", onChange)
-  window.addEventListener("offline", onChange)
-  return () => {
-    window.removeEventListener("online", onChange)
-    window.removeEventListener("offline", onChange)
-  }
-}
 
 function Toggle<T extends string>({
   label,
@@ -144,19 +139,26 @@ function EventListSummary({ events }: { events: ScheduleEvent[] }) {
 function EventList({
   month,
   events: inMonth,
+  leaves,
   holidays,
   onOpen,
 }: {
   month: string
   events: ScheduleEvent[]
+  leaves: TeamLeave[]
   holidays: Holiday[]
   onOpen: (event: ScheduleEvent) => void
 }) {
   const marked = holidays.filter(({ day }) => day.startsWith(month))
+  const away = leaves.map((leave) => ({
+    day: leaveListDay(leave, month, holidays),
+    leave,
+  }))
   const days = [
     ...new Set([
       ...inMonth.map((event) => listDay(event, month)),
       ...marked.map(({ day }) => day),
+      ...away.flatMap(({ day }) => day ?? []),
     ]),
   ].sort()
 
@@ -175,6 +177,9 @@ function EventList({
       {days.map((day) => {
         const items = inMonth.filter((event) => listDay(event, month) === day)
         const dayHolidays = marked.filter((holiday) => holiday.day === day)
+        const dayLeaves = away
+          .filter((item) => item.day === day)
+          .map((item) => item.leave)
         return (
           <li key={day} className="grid @3xl:grid-cols-[9rem_minmax(0,1fr)]">
             <h3 className="flex flex-wrap items-center gap-2 bg-muted/50 px-4 py-3 font-semibold @3xl:items-start @3xl:px-5 @3xl:py-4">
@@ -204,6 +209,7 @@ function EventList({
                   onOpen={() => onOpen(event)}
                 />
               ))}
+              {dayLeaves.length > 0 && <LeaveRows leaves={dayLeaves} />}
             </div>
           </li>
         )
@@ -220,6 +226,7 @@ export function ScheduleView({
   events,
   holidays,
   members,
+  leaves,
   notice,
 }: ScheduleData & {
   month: string
@@ -240,11 +247,7 @@ export function ScheduleView({
   // 앞뒤 달의 날짜도 고를 수 있어, 어느 달 화면에서 골랐는지 함께 둡니다.
   const [picked, setPicked] = useState<{ month: string; day: string }>()
   const [target, setTarget] = useState<Target>()
-  const online = useSyncExternalStore(
-    subscribeOnline,
-    () => navigator.onLine,
-    () => true
-  )
+  const online = useOnline()
   // 입력 창이 열려 있으면 다시 읽지 않습니다. 읽지 못해 화면이 바뀌면 입력이 사라집니다.
   useRefreshOnReturn(target ? null : 15_000)
 
@@ -261,6 +264,9 @@ export function ScheduleView({
   const dayEvents = eventsOn(shown, selected)
   const inMonth = eventsInMonth(shown, month)
   const dayHolidays = holidays.filter(({ day }) => day === selected)
+  const shownLeaves =
+    scope === "mine" ? leaves.filter((leave) => leave.mine) : leaves
+  const dayLeaves = leavesOn(shownLeaves, selected, holidays)
 
   const create = (day: string) =>
     setTarget({ id: crypto.randomUUID(), day, initial: null })
@@ -388,6 +394,7 @@ export function ScheduleView({
               today={today}
               selected={selected}
               events={shown}
+              leaves={shownLeaves}
               holidays={holidays}
               onSelect={(day) => setPicked({ month, day })}
               onOpen={open}
@@ -432,7 +439,8 @@ export function ScheduleView({
                       onOpen={() => open(event)}
                     />
                   ))}
-                  {!dayEvents.length && (
+                  {dayLeaves.length > 0 && <LeaveRows leaves={dayLeaves} />}
+                  {!dayEvents.length && !dayLeaves.length && (
                     <p className="flex flex-col items-center gap-3 px-4 py-8 text-center text-muted-foreground @4xl/schedule:py-12">
                       <CalendarRange
                         aria-hidden
@@ -450,6 +458,7 @@ export function ScheduleView({
           <EventList
             month={month}
             events={inMonth}
+            leaves={shownLeaves}
             holidays={holidays}
             onOpen={open}
           />

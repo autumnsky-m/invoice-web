@@ -25,7 +25,7 @@ import {
   type LeaveSettings,
 } from "@/lib/validations/leave"
 
-import { useLeaveSave } from "./use-leave-save"
+import { useLeaveSave } from "@/components/sections/leave/use-leave-save"
 
 const approvalChoices = [
   {

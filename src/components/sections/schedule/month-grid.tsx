@@ -1,5 +1,7 @@
 import { parseISO } from "date-fns"
 
+import { leaveNames, leavesOn } from "@/lib/leave/calendar"
+import type { TeamLeave } from "@/lib/leave/rpc"
 import {
   dayLabel,
   kindChips,
@@ -83,6 +85,7 @@ export function MonthGrid({
   today,
   selected,
   events,
+  leaves,
   holidays,
   onSelect,
   onOpen,
@@ -91,6 +94,7 @@ export function MonthGrid({
   today: string
   selected: string
   events: ScheduleEvent[]
+  leaves: TeamLeave[]
   holidays: Holiday[]
   onSelect: (day: string) => void
   onOpen: (event: ScheduleEvent) => void
@@ -122,6 +126,7 @@ export function MonthGrid({
       <div className="grid grid-cols-7 gap-px bg-border @xl:min-h-104 @4xl/schedule:min-h-[clamp(26rem,100dvh-15rem,56rem)]">
         {cells.map(({ day, list }, index) => {
           const names = holidays.filter((holiday) => holiday.day === day)
+          const away = leaveNames(leavesOn(leaves, day, holidays))
           const weekday = parseISO(day).getDay()
           const outside = !day.startsWith(month)
           return (
@@ -140,6 +145,7 @@ export function MonthGrid({
                   dayLabel(day),
                   ...names.map(({ name }) => name),
                   `일정 ${list.length}건`,
+                  ...(away.length ? [`휴가 ${away.length}명`] : []),
                 ].join(", ")}
                 onClick={() => onSelect(day)}
                 className="absolute inset-0 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring aria-pressed:ring-2 aria-pressed:ring-primary/70 aria-pressed:ring-inset"
@@ -182,7 +188,19 @@ export function MonthGrid({
                     )}
                   />
                 ))}
+                {away.length > 0 && (
+                  <span className="size-1.5 rounded-full border border-muted-foreground" />
+                )}
               </div>
+              {away.length > 0 && (
+                <p
+                  aria-hidden
+                  className="pointer-events-none relative mt-1 hidden truncate px-1.5 text-[11px] font-medium text-muted-foreground @xl:block"
+                >
+                  휴가 {away[0]}
+                  {away.length > 1 && ` 외 ${away.length - 1}명`}
+                </p>
+              )}
               <ul className="pointer-events-none relative mt-1 hidden space-y-1 @xl:block">
                 {list.slice(0, SHOWN).map((event, slot) => {
                   // 같은 주의 같은 줄에 이어지는 일정은 제목만 한 번 표시합니다.

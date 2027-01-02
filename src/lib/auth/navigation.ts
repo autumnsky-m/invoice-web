@@ -6,6 +6,7 @@ const destinations = [
   "/quotes",
   "/minutes",
   "/schedule",
+  "/leave",
   "/supplier",
   "/trash",
   "/account/team",

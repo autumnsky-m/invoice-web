@@ -19,7 +19,7 @@ export default async function SchedulePage({
     <ScheduleScreen
       month={month}
       today={today}
-      data={await readSchedule(month, company.name)}
+      data={await readSchedule(month, company)}
       notice="일정을 새로 불러오지 못했습니다. 아래는 마지막으로 확인한 내용입니다."
       fallback={<ScheduleUnavailable />}
     />

@@ -1,3 +1,4 @@
+import { differenceInCalendarDays, parseISO } from "date-fns"
 import { z } from "zod"
 
 export const LEAVE_UNITS = ["day", "half", "quarter", "hour"] as const
@@ -51,6 +52,42 @@ export const hireDateSchema = z.object({
     "입사일을 다시 확인해 주세요."
   ),
 })
+
+const clock = /^([01]\d|2[0-3]):[0-5]\d$/
+
+// 웹 DB의 request_leave와 같은 규칙입니다. 일수·겹침·잔여는 서버가 검사합니다.
+export const leaveRequestSchema = z
+  .object({
+    unit: z.enum(LEAVE_UNITS),
+    startsOn: date,
+    /** 종일 휴가의 마지막 날 */
+    endsOn: date,
+    /** 반차 */
+    half: z.enum(["am", "pm"]),
+    /** 반반차·시간 휴가의 시작 시각 */
+    startsAt: z.string(),
+    /** 시간 휴가의 시간 수 */
+    hours: z.string(),
+    reason: z.string().max(500, "사유는 500자까지 입력할 수 있습니다."),
+  })
+  .superRefine((value, context) => {
+    const fail = (path: "endsOn" | "startsAt" | "hours", message: string) =>
+      context.addIssue({ code: "custom", path: [path], message })
+    if (value.unit === "day") {
+      const days = differenceInCalendarDays(
+        parseISO(value.endsOn),
+        parseISO(value.startsOn)
+      )
+      if (days < 0) fail("endsOn", "마지막 날이 시작 날짜보다 빠릅니다.")
+      if (days > 365) fail("endsOn", "1년까지 신청할 수 있습니다.")
+    }
+    const timed = value.unit === "quarter" || value.unit === "hour"
+    if (timed && !clock.test(value.startsAt))
+      fail("startsAt", "시작 시각을 입력해 주세요.")
+    if (value.unit === "hour" && !/^[1-8]$/.test(value.hours))
+      fail("hours", "시간은 1~8 사이의 숫자로 입력해 주세요.")
+  })
+export type LeaveRequestValues = z.infer<typeof leaveRequestSchema>
 
 export const holidaySchema = z.object({
   day: date,

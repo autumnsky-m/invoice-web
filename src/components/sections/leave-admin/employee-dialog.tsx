@@ -32,7 +32,7 @@ import {
   type LeaveSettings,
 } from "@/lib/validations/leave"
 
-import { useLeaveSave } from "./use-leave-save"
+import { useLeaveSave } from "@/components/sections/leave/use-leave-save"
 
 function HireDateForm({ member }: { member: LeaveEmployee }) {
   const id = useId()
@@ -40,6 +40,7 @@ function HireDateForm({ member }: { member: LeaveEmployee }) {
   const { control, handleSubmit } = useForm({
     resolver: zodResolver(hireDateSchema),
     values: { hireDate: member.hireDate ?? "" },
+    resetOptions: { keepDirtyValues: true },
   })
   return (
     <form
@@ -107,6 +108,7 @@ function TotalForm({ member, year }: { member: LeaveEmployee; year: number }) {
   >({
     resolver: zodResolver(leaveTotalSchema),
     values: { days: member.total === null ? "" : String(member.total) },
+    resetOptions: { keepDirtyValues: true },
   })
   return (
     <form
