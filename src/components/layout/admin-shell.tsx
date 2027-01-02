@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  CalendarDays,
   History,
   LayoutDashboard,
   LogOut,
@@ -15,6 +16,7 @@ import type { ReactNode } from "react"
 import { MemberAvatar } from "@/components/common/member-avatar"
 import { useAdminDirectory } from "@/components/providers/admin-provider"
 import { useLogout, SessionGuard } from "@/components/sections/auth/logout"
+import { guardNavigation } from "@/hooks/use-unsaved-guard"
 import { canManageMembers } from "@/lib/members"
 import { cn } from "@/lib/utils"
 
@@ -22,6 +24,7 @@ const menus = [
   { href: "/admin", label: "관리 현황", icon: LayoutDashboard },
   { href: "/admin/users", label: "회원 관리", icon: Users },
   { href: "/admin/roles", label: "권한 관리", icon: ShieldCheck },
+  { href: "/admin/leave", label: "연차 관리", icon: CalendarDays },
   { href: "/admin/history", label: "처리 이력", icon: History },
 ] as const
 
@@ -68,12 +71,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
         <nav
           aria-label="관리자 메뉴"
-          className="grid grid-cols-4 gap-1 px-2 pb-2 lg:grid-cols-1 lg:gap-1.5 lg:px-4 lg:pt-3"
+          className="grid grid-cols-5 gap-1 px-2 pb-2 lg:grid-cols-1 lg:gap-1.5 lg:px-4 lg:pt-3"
         >
           {menus.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
+              onNavigate={guardNavigation}
               aria-current={path === href ? "page" : undefined}
               className={cn(
                 "flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-[10px] py-2.5 text-xs font-medium whitespace-nowrap sm:flex-row sm:text-sm lg:justify-start lg:gap-3 lg:px-3.5 lg:py-3 lg:text-[15px]",
