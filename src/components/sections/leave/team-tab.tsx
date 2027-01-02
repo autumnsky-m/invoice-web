@@ -34,7 +34,7 @@ export function TeamTab({
     </Link>
   )
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-xs sm:px-6">
+    <section className="rounded-2xl border bg-card p-4 shadow-xs sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">팀 휴가</h2>
         <div className="flex items-center gap-2">
@@ -49,7 +49,7 @@ export function TeamTab({
         </div>
       </div>
       {leaves.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
+        <p className="py-4 text-center text-sm text-muted-foreground">
           이 달에는 휴가가 없습니다.
         </p>
       ) : (
@@ -57,24 +57,22 @@ export function TeamTab({
           {leaves.map((item) => (
             <li
               key={item.id}
-              className="flex items-center justify-between gap-3 py-3.5"
+              className="flex min-h-12 items-center justify-between gap-3 py-2"
             >
-              <div className="min-w-0 space-y-1 break-keep">
-                <p className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
-                  {item.name}
-                  {item.status === "pending" && (
-                    <LeaveStatus status={item.status} />
-                  )}
-                </p>
-                <p className="text-[13px] text-muted-foreground tabular-nums">
-                  {leavePeriodLabel(item)} · {leaveTimeLabel(item)}
-                </p>
-                {item.reason && (
-                  <p className="text-[13px] wrap-anywhere text-muted-foreground">
-                    {item.reason}
-                  </p>
+              <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 break-keep">
+                <span className="font-medium wrap-anywhere">{item.name}</span>
+                {item.status === "pending" && (
+                  <LeaveStatus status={item.status} />
                 )}
-              </div>
+                <span className="text-[13px] text-muted-foreground tabular-nums">
+                  {leavePeriodLabel(item)} · {leaveTimeLabel(item)}
+                </span>
+                {item.reason && (
+                  <span className="text-[13px] wrap-anywhere text-muted-foreground">
+                    {item.reason}
+                  </span>
+                )}
+              </p>
               {canCancel && item.status === "confirmed" && (
                 <CancelLeaveButton leave={item} name={item.name} />
               )}

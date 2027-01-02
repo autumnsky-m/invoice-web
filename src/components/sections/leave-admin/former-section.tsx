@@ -69,7 +69,7 @@ function Records({ person }: { person: FormerEmployee }) {
 export function FormerSection({ former }: { former: FormerEmployee[] }) {
   if (former.length === 0) return null
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-xs sm:px-6">
+    <section className="rounded-2xl border bg-card p-4 shadow-xs sm:px-5">
       <h2 className="font-semibold">퇴사자 연차 기록</h2>
       <p className="mt-1.5 text-sm leading-6 break-keep text-muted-foreground">
         탈퇴·삭제한 회원의 기록입니다. 휴가 서류 보존 의무에 맞춰 3년 동안 두고

@@ -98,7 +98,7 @@ export function LeaveSettingsSection({
   })
   useUnsavedGuard(formState.isDirty)
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-xs sm:px-6">
+    <section className="rounded-2xl border bg-card p-4 shadow-xs sm:px-5">
       <h2 className="font-semibold">연차 설정</h2>
       <form
         className="mt-4 grid gap-5"

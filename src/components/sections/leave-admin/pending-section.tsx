@@ -25,10 +25,10 @@ export function PendingSection({
 }) {
   const [busy, run] = useLeaveSave()
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-xs sm:px-6">
+    <section className="rounded-2xl border bg-card p-4 shadow-xs sm:px-5">
       <h2 className="font-semibold">승인 대기</h2>
       {pending.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
+        <p className="py-4 text-center text-sm text-muted-foreground">
           승인을 기다리는 휴가가 없습니다.
         </p>
       ) : (
@@ -40,27 +40,29 @@ export function PendingSection({
             return (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2"
               >
-                <div className="min-w-0 space-y-1 break-keep">
-                  <p className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
-                    {item.name}
+                <div className="min-w-0 break-keep">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-medium wrap-anywhere">
+                      {item.name}
+                    </span>
                     {!activeIds.includes(item.memberId) && (
                       <Badge variant="secondary">이용 중지</Badge>
                     )}
-                  </p>
-                  <p className="text-[13px] text-muted-foreground tabular-nums">
-                    {leavePeriodLabel(item)} · {leaveTimeLabel(item)} ·{" "}
-                    {formatDays(
-                      item.minutes / item.dayMinutes,
-                      item.dayMinutes / 60
+                    <span className="text-[13px] text-muted-foreground tabular-nums">
+                      {leavePeriodLabel(item)} · {leaveTimeLabel(item)} ·{" "}
+                      {formatDays(
+                        item.minutes / item.dayMinutes,
+                        item.dayMinutes / 60
+                      )}
+                    </span>
+                    {item.reason && (
+                      <span className="text-[13px] wrap-anywhere text-muted-foreground">
+                        {item.reason}
+                      </span>
                     )}
                   </p>
-                  {item.reason && (
-                    <p className="text-[13px] wrap-anywhere text-muted-foreground">
-                      {item.reason}
-                    </p>
-                  )}
                   {own && (
                     <p className="text-xs text-muted-foreground">
                       본인의 신청은 대표나 다른 관리자가 처리합니다.
@@ -70,7 +72,6 @@ export function PendingSection({
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
-                    size="lg"
                     disabled={busy || own}
                     aria-label={`${label} 반려`}
                     onClick={() => {
@@ -81,7 +82,6 @@ export function PendingSection({
                     반려
                   </Button>
                   <Button
-                    size="lg"
                     disabled={busy || own}
                     aria-label={`${label} 승인`}
                     onClick={() =>

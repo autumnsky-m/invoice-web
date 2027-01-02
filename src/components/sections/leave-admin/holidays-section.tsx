@@ -26,7 +26,7 @@ export function HolidaysSection({ holidays }: { holidays: CompanyHoliday[] }) {
     defaultValues: { day: "", name: "" },
   })
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-xs sm:px-6">
+    <section className="rounded-2xl border bg-card p-4 shadow-xs sm:px-5">
       <h2 className="font-semibold">회사 휴일</h2>
       <p className="mt-1.5 text-sm leading-6 break-keep text-muted-foreground">
         창립기념일처럼 우리 회사만 쉬는 날입니다. 일정 화면에 표시하고 연차
