@@ -18,6 +18,7 @@
 
 # Supabase CLI가 저장하는 프로젝트별 임시 설정
 /supabase/.temp/
+/supabase/.branches/
 
 # next.js
 /.next/
