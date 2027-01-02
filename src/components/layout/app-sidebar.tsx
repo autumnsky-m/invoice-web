@@ -2,6 +2,7 @@
 
 import {
   Building2,
+  CalendarDays,
   Check,
   FolderClosed,
   LogOut,
@@ -171,6 +172,12 @@ export function AppSidebar({
       icon: NotebookText,
       active: isActivePath(pathname, "/minutes"),
       render: <Link href="/minutes" onNavigate={guardNavigation} />,
+    },
+    {
+      label: "일정",
+      icon: CalendarDays,
+      active: isActivePath(pathname, "/schedule"),
+      render: <Link href="/schedule" onNavigate={guardNavigation} />,
     },
     {
       label: "공급자 정보",

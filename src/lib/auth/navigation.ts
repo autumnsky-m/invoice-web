@@ -5,6 +5,7 @@ import type { MemberStatus } from "@/lib/members"
 const destinations = [
   "/quotes",
   "/minutes",
+  "/schedule",
   "/supplier",
   "/trash",
   "/account/team",

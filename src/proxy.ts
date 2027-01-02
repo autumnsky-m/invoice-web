@@ -25,6 +25,7 @@ export const config = {
     "/account/:path*",
     "/quotes/:path*",
     "/minutes/:path*",
+    "/schedule/:path*",
     "/supplier/:path*",
     "/trash/:path*",
     "/admin/:path*",
