@@ -35,13 +35,26 @@ export function leavesOn<T extends Period>(
   return leaves.filter((item) => item.startsOn <= day && item.endsOn >= day)
 }
 
-/** 신청 내역에서 고를 수 있는 지난 해. 최근 해가 먼저입니다. */
-export function pastYears(requests: Period[], today: string) {
-  const thisYear = today.slice(0, 4)
-  const years = requests
-    .map((item) => item.startsOn.slice(0, 4))
-    .filter((year) => year < thisYear)
+/** 신청 내역에서 고를 수 있는 해. 최근 해가 먼저입니다. */
+export function historyYears(requests: Period[]) {
+  const years = requests.map((item) => item.startsOn.slice(0, 4))
   return [...new Set(years)].sort().reverse()
+}
+
+/**
+ * 상태 필터에 둘 상태인지. 승인 대기와 반려는 승인이 필요한 회사에만 있고,
+ * 승인을 없앤 회사는 예전 기록이 남아 있을 때만 둡니다.
+ */
+export function hasStatusOption(
+  status: string,
+  requests: { status: string }[],
+  approvalRequired: boolean
+) {
+  return (
+    approvalRequired ||
+    (status !== "pending" && status !== "rejected") ||
+    requests.some((item) => item.status === status)
+  )
 }
 
 /**

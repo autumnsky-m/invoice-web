@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import {
   filterHistory,
+  hasStatusOption,
+  historyYears,
   leaveListDay,
   leaveNames,
   leavesOn,
   monthRange,
-  pastYears,
 } from "./calendar"
 
 // 2027-03-05는 금요일, 03-08은 월요일입니다.
@@ -74,8 +75,27 @@ describe("지난 신청 내역", () => {
   const pick = (year: string, status = "all") =>
     filterHistory(list, { year, status }, today).map((found) => found.startsOn)
 
-  it("지난 해만 최근 순으로 고를 수 있습니다", () => {
-    expect(pastYears(list, today)).toEqual(["2026", "2025"])
+  it("기록이 있는 해를 최근 순으로 고를 수 있습니다", () => {
+    expect(historyYears(list)).toEqual(["2028", "2027", "2026", "2025"])
+    expect(historyYears([])).toEqual([])
+  })
+
+  it("승인이 없는 회사는 기록이 없으면 승인 대기·반려를 두지 않습니다", () => {
+    const options = (approvalRequired: boolean, statuses: string[] = []) =>
+      ["pending", "confirmed", "rejected", "cancelled"].filter((status) =>
+        hasStatusOption(
+          status,
+          statuses.map((value) => ({ status: value })),
+          approvalRequired
+        )
+      )
+    expect(options(true)).toHaveLength(4)
+    expect(options(false)).toEqual(["confirmed", "cancelled"])
+    expect(options(false, ["rejected"])).toEqual([
+      "confirmed",
+      "rejected",
+      "cancelled",
+    ])
   })
 
   it("기본은 올해와 앞으로의 신청입니다", () => {
