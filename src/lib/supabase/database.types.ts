@@ -48,6 +48,131 @@ export type Database = {
         }
         Relationships: []
       }
+      event_attendees: {
+        Row: {
+          event_id: string
+          member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          member_id: string
+        }
+        Update: {
+          event_id?: string
+          member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_attendees_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_attendees_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          company_id: string
+          created_by: string | null
+          ends_at: string | null
+          ends_on: string
+          id: string
+          kind: string
+          memo: string
+          place: string
+          revision: number
+          starts_at: string | null
+          starts_on: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string
+          created_by?: string | null
+          ends_at?: string | null
+          ends_on: string
+          id: string
+          kind: string
+          memo?: string
+          place?: string
+          revision?: number
+          starts_at?: string | null
+          starts_on: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_by?: string | null
+          ends_at?: string | null
+          ends_on?: string
+          id?: string
+          kind?: string
+          memo?: string
+          place?: string
+          revision?: number
+          starts_at?: string | null
+          starts_on?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      holidays: {
+        Row: {
+          company_id: string | null
+          day: string
+          id: number
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string | null
+          day: string
+          id?: never
+          name: string
+        }
+        Update: {
+          company_id?: string | null
+          day?: string
+          id?: never
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "holidays_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_events: {
         Row: {
           action: string
@@ -684,6 +809,15 @@ export type Database = {
       }
       cleanup_ticket: { Args: Record<PropertyKey, never>; Returns: string }
       close_company: { Args: { p_name: string }; Returns: string }
+      company_members: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          is_self: boolean
+          name: string
+          role: string
+        }[]
+      }
       confirm_recheck: { Args: { p_challenge: string }; Returns: boolean }
       create_folder: { Args: { p_name: string }; Returns: Json }
       create_invite: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -695,6 +829,10 @@ export type Database = {
         Returns: Json
       }
       customer_quote: { Args: { p_token: string }; Returns: Json }
+      delete_event: {
+        Args: { p_id: string; p_revision: number }
+        Returns: Json
+      }
       duplicate_minutes: { Args: { p_id: string }; Returns: string }
       duplicate_quote: { Args: { p_source: string }; Returns: string }
       editor_minutes: { Args: { p_id: string }; Returns: Json }
@@ -744,6 +882,7 @@ export type Database = {
           issue_date: string
         }[]
       }
+      list_schedule: { Args: { p_from: string; p_to: string }; Returns: Json }
       list_trash: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -807,6 +946,10 @@ export type Database = {
         Returns: string
       }
       revoke_invite: { Args: Record<PropertyKey, never>; Returns: undefined }
+      save_event: {
+        Args: { p_body: Json; p_id: string; p_revision: number }
+        Returns: Json
+      }
       save_minutes: {
         Args: { p_body: string; p_id: string; p_revision: number }
         Returns: Json
